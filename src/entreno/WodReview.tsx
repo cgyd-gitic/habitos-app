@@ -108,6 +108,7 @@ export function WodReview({ wod, onConfirm, onDiscard, onCancel }: { wod: WodVie
                 </div>
                 {perSet(b.type) && (
                   <div className="wr-sets">
+                    <div className="wr-set wr-head" aria-hidden="true"><span /><span>kg</span><span>reps</span></div>
                     {d.rows.map((r, ri) => (
                       <div key={ri} className="wr-set">
                         <span className="muted">{ri + 1}</span>

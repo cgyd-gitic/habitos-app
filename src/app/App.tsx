@@ -12,7 +12,7 @@ function Proximamente({ title }: { title: string }) {
   );
 }
 
-export interface Screens { hoy?: ReactNode; semana?: ReactNode; ajustes?: ReactNode }
+export interface Screens { hoy?: ReactNode; semana?: ReactNode; entreno?: ReactNode; ajustes?: ReactNode }
 
 export default function App({ screens = {} }: { screens?: Screens }) {
   const route = useHashRoute();
@@ -20,7 +20,7 @@ export default function App({ screens = {} }: { screens?: Screens }) {
   let content: ReactNode;
   switch (tab) {
     case 'semana': content = screens.semana ?? <Proximamente title="Semana" />; break;
-    case 'entreno': content = <Proximamente title="Entreno" />; break;
+    case 'entreno': content = screens.entreno ?? <Proximamente title="Entreno" />; break;
     case 'cuerpo': content = <Proximamente title="Cuerpo" />; break;
     case 'despensa': content = <Proximamente title="Despensa" />; break;
     case 'ajustes': content = screens.ajustes ?? <Proximamente title="Ajustes" />; break;

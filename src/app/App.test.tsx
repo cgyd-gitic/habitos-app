@@ -9,9 +9,15 @@ test('muestra las 5 pestañas y abre Hoy por defecto', () => {
   expect(screen.getByRole('link', { name: 'Hoy' })).toHaveAttribute('aria-current', 'page');
 });
 
-test('Entreno muestra Próximamente en fase 1', async () => {
-  render(<App />);
+test('Entreno muestra su pantalla cuando se le pasa', async () => {
+  render(<App screens={{ entreno: <p>pantalla entreno</p> }} />);
   await userEvent.click(screen.getByRole('link', { name: 'Entreno' }));
+  expect(screen.getByText('pantalla entreno')).toBeInTheDocument();
+});
+
+test('Cuerpo sigue en Próximamente', async () => {
+  render(<App />);
+  await userEvent.click(screen.getByRole('link', { name: 'Cuerpo' }));
   expect(screen.getByText('Próximamente')).toBeInTheDocument();
 });
 

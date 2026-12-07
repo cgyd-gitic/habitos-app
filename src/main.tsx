@@ -4,6 +4,7 @@ import App from './app/App';
 import { SemanaScreen } from './semana/SemanaScreen';
 import { HoyContainer } from './hoy/HoyContainer';
 import { AjustesScreen } from './ajustes/AjustesScreen';
+import { EntrenoScreen } from './entreno/EntrenoScreen';
 import { SettingsGate } from './ajustes/Onboarding';
 import { AuthGate } from './data/auth';
 import { isConfigured } from './data/supabase';
@@ -12,7 +13,7 @@ import { liveDeps } from './data/liveDeps';
 import { syncPush } from './push/subscribe';
 import { useEffect } from 'react';
 import { installNoZoom } from './app/noZoom';
-import { demoSemanaDeps, demoHoySource, demoAjustesDeps } from './demo/demoDeps';
+import { demoSemanaDeps, demoHoySource, demoAjustesDeps, demoEntrenoDeps } from './demo/demoDeps';
 
 /** Dentro de la sesión: re-sincroniza la suscripción push al abrir la app. */
 function PushSync() {
@@ -35,6 +36,7 @@ if (isConfigured()) {
           <App screens={{
             hoy: <HoyContainer source={deps.hoy} />,
             semana: <SemanaScreen deps={deps.semana} />,
+            entreno: <EntrenoScreen deps={deps.entreno} />,
             ajustes: <AjustesScreen deps={deps.ajustes} />,
           }} />
         </SettingsGate>
@@ -48,6 +50,7 @@ if (isConfigured()) {
       <App screens={{
         hoy: <HoyContainer source={demoHoySource} />,
         semana: <SemanaScreen deps={demoSemanaDeps} />,
+        entreno: <EntrenoScreen deps={demoEntrenoDeps} />,
         ajustes: <AjustesScreen deps={demoAjustesDeps} />,
       }} />
     </StrictMode>,

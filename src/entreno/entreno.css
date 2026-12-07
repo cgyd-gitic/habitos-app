@@ -40,3 +40,16 @@ label.wr-set { grid-template-columns: auto 1fr; margin-top: 8px; color: var(--mu
 .btn.sm { width: auto; padding: 8px 12px; font-size: 13px; font-weight: 600; border-radius: 10px; }
 .wr-actions { display: grid; gap: 8px; margin-top: 12px; }
 .wr-err { color: #b42318; font-size: 13px; }
+
+/* Pantalla Entreno */
+.en-pending { display: flex; width: 100%; justify-content: space-between; align-items: center; border: 0; text-align: left; font: inherit; color: var(--ink); cursor: pointer; border-left: 4px solid var(--acc); }
+.vb { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
+.vb-row { display: grid; grid-template-columns: 92px 1fr 36px; gap: 8px; align-items: center; font-size: 13px; }
+.vb-track { position: relative; height: 12px; background: var(--soft); border-radius: 4px; overflow: hidden; }
+.vb-band { position: absolute; top: 0; bottom: 0; background: #dcdfd5; }
+.vb-bar { position: absolute; left: 0; top: 3px; bottom: 3px; background: var(--acc); border-radius: 0 4px 4px 0; }
+.vb-val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.en-note { margin: 8px 0 0; }
+.en-48 { margin: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+.en-ex { list-style: none; margin: 0 0 8px; padding: 0; font-size: 13px; display: grid; gap: 3px; }
+.wr-head { font-size: 11px; color: var(--muted); margin-bottom: -2px; }

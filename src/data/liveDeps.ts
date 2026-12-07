@@ -15,6 +15,8 @@ import type { HoySource } from '../hoy/HoyContainer';
 import type { AjustesDeps, Person, Settings } from '../ajustes/AjustesScreen';
 import { pushState, subscribe } from '../push/subscribe';
 import { getSupabase } from './supabase';
+import { loadEntreno, confirmWod, deleteWod } from './entrenoRepo';
+import type { EntrenoDeps } from '../entreno/EntrenoScreen';
 
 /** Envía una operación de la cola sin conexión. */
 export async function sendOp(op: QueuedOp, db: DbPort = supabaseDb): Promise<void> {
@@ -106,7 +108,7 @@ export const patternsRepo = (db: DbPort = supabaseDb) => ({
   },
 });
 
-export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Promise<{ count: number }> = generateWeek): { semana: SemanaDeps; hoy: HoySource; ajustes: AjustesDeps; send: (op: QueuedOp) => Promise<void> } {
+export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Promise<{ count: number }> = generateWeek): { semana: SemanaDeps; hoy: HoySource; entreno: EntrenoDeps; ajustes: AjustesDeps; send: (op: QueuedOp) => Promise<void> } {
   const send = (op: QueuedOp) => sendOp(op, db);
   return {
     send,
@@ -141,6 +143,11 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Pr
         }
         return String(data?.answer ?? '');
       },
+    },
+    entreno: {
+      load: today => loadEntreno(today, db),
+      confirm: i => confirmWod(i, db),
+      remove: id => deleteWod(id, db),
     },
     ajustes: {
       ...ajustesRepo(db), pushState, subscribe,

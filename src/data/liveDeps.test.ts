@@ -1,6 +1,6 @@
 import type { DbPort, Row } from './db';
 import { loadHoyRaw } from './hoyRepo';
-import { ajustesRepo, meTimeRepo, sendOp } from './liveDeps';
+import { ajustesRepo, liveDeps, meTimeRepo, sendOp } from './liveDeps';
 
 function fakeDb(seed: Record<string, Row[]> = {}) {
   const calls: { op: string; table: string; arg: unknown; extra?: unknown }[] = [];
@@ -86,4 +86,15 @@ test('patternsRepo lee 90 días y resume cuántos días tienen datos', async () 
   db.select = async (t, f) => { selects.push(t); return orig(t, f); };
   expect(await patternsRepo(db).loadPatterns('2026-12-06')).toEqual({ daysWithData: 2, insights: [] });
   expect(selects).toEqual(expect.arrayContaining(['health_daily', 'health_workout', 'activity', 'water_log', 'me_time']));
+});
+
+test('entreno: borrar y confirmar van a wod / confirm_wod', async () => {
+  const db = fakeDb();
+  const { entreno } = liveDeps(db, async () => ({ count: 0 }));
+  await entreno.remove('w1');
+  await entreno.confirm({ wodId: 'w1', day: '2026-12-08', exercises: [], sets: [] });
+  expect(db.calls).toEqual([
+    { op: 'remove', table: 'wod', arg: { id: 'w1' } },
+    { op: 'rpc', table: 'confirm_wod', arg: { p_wod: 'w1', p_day: '2026-12-08', p_exercises: [], p_sets: [] } },
+  ]);
 });

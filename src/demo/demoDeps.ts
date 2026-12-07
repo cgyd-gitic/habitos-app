@@ -11,6 +11,9 @@ import type { Supplement } from '@domain/supplements.ts';
 import { USER_TEMPLATE } from './template';
 import type { HoySource } from '../hoy/HoyContainer';
 import { weekStartOf } from '../data/hoyRepo';
+import type { EntrenoDeps } from '../entreno/EntrenoScreen';
+import type { WodExerciseRow, WodView } from '../data/entrenoRepo';
+import { weekdayOf } from '@domain/week.ts';
 
 /** Datos en memoria para ver la app sin Supabase (modo demostración). */
 const store = {
@@ -140,4 +143,46 @@ export const demoAjustesDeps: AjustesDeps = {
   async removeSupplement(id) { demoSupps = demoSupps.filter(x => x.id !== id); },
   pushState: () => 'unsupported',
   async subscribe() { return 'unsupported'; },
+};
+
+// ── Entreno (demo): un WOD por revisar y dos confirmados, relativos a hoy ──
+
+let demoWods: WodView[] | null = null;
+const dx = (id: string, o: Partial<WodExerciseRow>): WodExerciseRow => ({
+  id, blockIdx: 0, blockType: 'fuerza', blockFormat: '', ord: 0, name: '', pattern: 'otro', groups: [], sets: null, reps: null, load: null, ...o,
+});
+function seedWods(today: string): WodView[] {
+  const ws = shiftDay(today, 1 - weekdayOf(today));
+  const d = (n: number) => { const x = shiftDay(ws, n); return x > today ? today : x; };
+  return [
+    { id: 'dw1', day: d(0), status: 'confirmado', sets: [{ exerciseId: 'x1', setIdx: 0, kg: 80, reps: 5 }], exercises: [
+      dx('x1', { blockFormat: '5x5 @75%', name: 'Back Squat', pattern: 'sentadilla', groups: ['cuadriceps', 'gluteo'], sets: 5, reps: '5', load: '75%' }),
+      dx('x2', { blockIdx: 1, blockType: 'metcon', blockFormat: 'AMRAP 12', name: 'Wall Ball', pattern: 'sentadilla', groups: ['cuadriceps', 'gluteo', 'hombro'], sets: 4, reps: '15', load: '9 kg' }),
+      dx('x3', { blockIdx: 1, blockType: 'metcon', blockFormat: 'AMRAP 12', ord: 1, name: 'Pull-up', pattern: 'tiron', groups: ['espalda', 'biceps'], sets: 4, reps: '10' }),
+    ] },
+    { id: 'dw2', day: d(1), status: 'confirmado', sets: [], exercises: [
+      dx('y1', { blockFormat: 'EMOM 10', name: 'Power Clean', pattern: 'olimpico', groups: ['gluteo', 'isquios', 'espalda', 'hombro', 'cuadriceps'], sets: 5, reps: '2', load: '70%' }),
+      dx('y2', { blockIdx: 1, blockType: 'accesorio', blockFormat: '3 series', name: 'Strict Press', pattern: 'empuje', groups: ['hombro', 'triceps'], sets: 3, reps: '8' }),
+    ] },
+    { id: 'dw3', day: d(2), status: 'pendiente', sets: [], exercises: [
+      dx('z1', { blockFormat: '4x6', name: 'Romanian Deadlift', pattern: 'bisagra', groups: ['isquios', 'gluteo'], sets: 4, reps: '6', load: '60%' }),
+      dx('z2', { blockIdx: 1, blockType: 'metcon', blockFormat: 'For time', name: 'Thruster', pattern: 'empuje', groups: ['cuadriceps', 'gluteo', 'hombro'], sets: 3, reps: '21-15-9', load: '40 kg' }),
+    ] },
+  ];
+}
+
+export const demoEntrenoDeps: EntrenoDeps = {
+  async load(today) {
+    demoWods ??= seedWods(today);
+    const ws = shiftDay(today, 1 - weekdayOf(today));
+    const from = shiftDay(ws, -1), to = shiftDay(ws, 6);
+    const sorted = [...demoWods].sort((a, b) => a.day.localeCompare(b.day));
+    return { today, weekStart: ws, pending: sorted.filter(w => w.status === 'pendiente'), confirmed: sorted.filter(w => w.status === 'confirmado' && w.day >= from && w.day <= to) };
+  },
+  async confirm(i) {
+    const exercises = i.exercises.map((e, k) => ({ ...e, id: `${i.wodId}-${k}` }));
+    const sets = i.sets.map(s => ({ exerciseId: exercises[s.ex].id, setIdx: s.setIdx, kg: s.kg, reps: s.reps }));
+    demoWods = (demoWods ?? []).map(w => (w.id === i.wodId ? { ...w, day: i.day, status: 'confirmado' as const, exercises, sets } : w));
+  },
+  async remove(id) { demoWods = (demoWods ?? []).filter(w => w.id !== id); },
 };
