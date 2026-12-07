@@ -31,7 +31,7 @@ export function PhotoSheet({ today, photos, onClose, onSaved }: { today: string;
         {VIEWS.map(v => (
           <label key={v} className="cz-slot">
             {picked[v] ? <Photo blob={picked[v]!} alt={VIEW_LABEL[v]} /> : <span className="cz-slot-empty">{VIEW_LABEL[v]}</span>}
-            <input type="file" accept="image/*" capture="user" aria-label={INPUT_LABEL[v]}
+            <input type="file" accept="image/*" capture="environment" aria-label={INPUT_LABEL[v]}
               onChange={e => { const f = e.target.files?.[0]; if (f) setPicked(p => ({ ...p, [v]: f })); }} />
           </label>
         ))}

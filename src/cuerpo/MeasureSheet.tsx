@@ -23,8 +23,7 @@ export function MeasureSheet({ today, history, armMode: savedArm, onSave, onSave
 
   const changeDay = (d: string) => {
     setDay(d); setWarn(null); setErr('');
-    const m = history.find(x => x.day === d);
-    if (m) setTexts(textsFor(m));
+    setTexts(textsFor(history.find(x => x.day === d)));
   };
   const setText = (k: ZoneKey, v: string) => { setTexts(t => ({ ...t, [k]: v })); setWarn(null); };
 

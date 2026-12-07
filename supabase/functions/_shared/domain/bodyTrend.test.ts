@@ -27,7 +27,7 @@ const DAYS = Array.from({ length: 60 }, (_, k) => {
 test('weightCard: media igual a la de Hoy, cambio en 4 semanas y serie de 90 días', () => {
   const c = weightCard(DAYS, TODAY)!;
   expect(c.avgKg).toBe(weightTrend(DAYS, TODAY)!.avgKg);
-  expect(c.deltaKg).toBe(Math.round((c.avgKg - rollingAvg(DAYS.map(d => ({ day: d.day, value: d.weight_kg })), shiftDay(TODAY, -28))!) * 10) / 10);
+  expect(c.deltaKg).toBe(Math.round((c.avgKg! - rollingAvg(DAYS.map(d => ({ day: d.day, value: d.weight_kg })), shiftDay(TODAY, -28))!) * 10) / 10);
   expect(c.deltaKg).toBeGreaterThan(0.4);
   expect(c.fatPct).toBe(18);
   expect(c.series).toHaveLength(90);
@@ -38,4 +38,17 @@ test('weightCard: media igual a la de Hoy, cambio en 4 semanas y serie de 90 dí
 test('weightCard sin media de hace 28 días no da cambio', () => {
   const recent = DAYS.slice(-10);
   expect(weightCard(recent, TODAY)!.deltaKg).toBeNull();
+});
+
+test('weightCard con pesos antiguos pero ninguno esta semana: hay serie y no hay media', () => {
+  const old = DAYS.slice(0, 40);
+  const c = weightCard(old, TODAY)!;
+  expect(c).not.toBeNull();
+  expect(c.avgKg).toBeNull();
+  expect(c.deltaKg).toBeNull();
+  expect(c.series.some(p => p.value !== null)).toBe(true);
+});
+
+test('weightCard con el último peso hace más de 90 días es null', () => {
+  expect(weightCard([{ day: shiftDay(TODAY, -95), weight_kg: 80 }, { day: shiftDay(TODAY, -94), weight_kg: 80 }, { day: shiftDay(TODAY, -93), weight_kg: 80 }], TODAY)).toBeNull();
 });

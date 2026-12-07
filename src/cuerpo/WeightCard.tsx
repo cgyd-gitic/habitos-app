@@ -19,8 +19,12 @@ export function WeightCard({ health, today }: { health: CuerpoData['health']; to
       ) : (
         <>
           <div className="cz-head">
-            <span className="cz-big">{fmt1(c.avgKg)} kg</span>
-            <span className="muted">media 7 días</span>
+            {c.avgKg !== null ? (
+              <>
+                <span className="cz-big">{fmt1(c.avgKg)} kg</span>
+                <span className="muted">media 7 días</span>
+              </>
+            ) : <span className="cz-lead">Sin pesajes esta semana</span>}
             {c.deltaKg !== null && (
               <span className="cz-delta">{Math.abs(c.deltaKg) < 0.1 ? 'sin cambio en 4 semanas' : `${arrow(c.deltaKg)} kg en 4 semanas`}</span>
             )}

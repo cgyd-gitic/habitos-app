@@ -204,3 +204,28 @@ test('al abrir pide que el navegador conserve las fotos', async () => {
   await screen.findByText('Fotos · aún no hay');
   expect(p.requestPersist).toHaveBeenCalled();
 });
+
+test('peso: una semana sin pesarse no esconde la gráfica', async () => {
+  show(deps({ health: HEALTH.slice(0, 45) }));
+  const c = await screen.findByRole('region', { name: 'Peso' });
+  expect(within(c).getByText('Sin pesajes esta semana')).toBeInTheDocument();
+  expect(within(c).queryByText('Aún no llega tu peso desde Salud.')).not.toBeInTheDocument();
+  expect(within(c).getByRole('img', { name: /Media de 7 días/ })).toBeInTheDocument();
+});
+
+test('nuevas medidas: cambiar a una fecha sin medir vacía el formulario', async () => {
+  show(deps({ measures: [...MEASURES, { day: TODAY, waist_cm: 83, neck_cm: 38 }] }));
+  const dlg = await openMeasures();
+  expect(within(dlg).getByLabelText('Cuello')).toHaveValue('38,0');
+  const date = within(dlg).getByLabelText('Fecha');
+  await userEvent.clear(date);
+  await userEvent.type(date, '2027-02-25');
+  expect(within(dlg).getByLabelText('Cuello')).toHaveValue('');
+  expect(within(dlg).getByLabelText('Cintura')).toHaveValue('');
+});
+
+test('fotos: la cámara que se abre es la trasera', async () => {
+  show();
+  await userEvent.click(await screen.findByRole('button', { name: 'Nuevas fotos' }));
+  expect(within(screen.getByRole('dialog', { name: 'Nuevas fotos' })).getByLabelText('Foto frontal')).toHaveAttribute('capture', 'environment');
+});
