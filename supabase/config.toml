@@ -19,3 +19,7 @@ verify_jwt = true
 [functions.ask-claude]
 import_map = "./functions/deno.json"
 verify_jwt = true
+
+[functions.ingest-wod]
+import_map = "./functions/deno.json"
+verify_jwt = false
