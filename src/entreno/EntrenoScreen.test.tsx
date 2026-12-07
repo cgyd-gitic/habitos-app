@@ -74,6 +74,16 @@ describe('EntrenoScreen', () => {
     expect(screen.getByLabelText('Back Squat serie 1 kg')).toBeInTheDocument();
   });
 
+  it('un WOD confirmado sale plegado y se despliega al tocarlo', async () => {
+    render(<EntrenoScreen deps={deps({ confirmed: [W1] })} today="2026-12-10" />);
+    const card = await screen.findByRole('article', { name: /mar 8 dic/ });
+    const summary = within(card).getByText(/WOD · mar 8 dic/);
+    expect(summary).toHaveTextContent("2 ejercicios");
+    expect(within(card).getByText('Back Squat', { exact: false })).not.toBeVisible();
+    await userEvent.click(summary);
+    expect(within(card).getByText('Back Squat', { exact: false })).toBeVisible();
+  });
+
   it('borrar no hace nada si no se confirma', async () => {
     const d = deps({ confirmed: [W1] });
     render(<EntrenoScreen deps={d} today="2026-12-10" />);

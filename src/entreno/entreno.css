@@ -5,10 +5,11 @@
 .bm-fig { margin: 0; flex: 1; max-width: 150px; text-align: center; }
 .bm-fig svg { width: 100%; height: auto; display: block; }
 .bm-fig figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
-.bm-outline { fill: #fff; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
-.bm-r { stroke: #fff; stroke-width: 1; cursor: pointer; outline: none; }
-.bm-r:focus-visible { stroke: var(--ink); stroke-width: 2; }
-.lv0 { fill: #fff; stroke: var(--line); }
+.bm-outline { fill: #fff; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.bm-line { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.bm-r { stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; cursor: pointer; outline: none; }
+.bm-r:focus-visible { stroke-width: 3; }
+.lv0 { fill: #fff; }
 .lv1 { fill: var(--lv1); } .lv2 { fill: var(--lv2); } .lv3 { fill: var(--lv3); } .lv4 { fill: var(--lv4); } .lv5 { fill: var(--lv5); }
 .bm-status { text-align: center; font-size: 13px; margin: 8px 0 4px; min-height: 18px; }
 .bm-legend { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; color: var(--muted); }
@@ -55,3 +56,10 @@ label.wr-set { grid-template-columns: auto 1fr; margin-top: 8px; color: var(--mu
 .wr-head { font-size: 11px; color: var(--muted); margin-bottom: -2px; }
 .wr-metcon { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .wr-metcon label { display: grid; grid-template-columns: auto 1fr; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+
+.en-fold > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 0; margin: 0; }
+.en-fold > summary > .muted { margin-left: 4px; }
+.en-fold > summary::-webkit-details-marker { display: none; }
+.en-fold > summary::after { content: ''; margin-left: auto; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); line-height: 1; color: var(--muted); transition: transform .15s; }
+.en-fold[open] > summary::after { transform: rotate(45deg); }
+.en-fold[open] > summary { margin-bottom: 8px; }

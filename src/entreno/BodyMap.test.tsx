@@ -31,6 +31,15 @@ describe('BodyMap', () => {
     expect(screen.getByText('Detrás')).toBeInTheDocument();
   });
 
+  it('dibuja líneas anatómicas que no se pueden tocar', () => {
+    const { container } = render(<BodyMap detail={detail()} />);
+    for (const svg of container.querySelectorAll('svg')) {
+      const lines = svg.querySelectorAll('.bm-line');
+      expect(lines.length).toBeGreaterThan(0);
+      lines.forEach(l => { expect(l).not.toHaveAttribute('role'); expect(l).not.toHaveAttribute('data-group'); });
+    }
+  });
+
   it('al tocar una región muestra su detalle', async () => {
     const { container } = render(<BodyMap detail={detail({ gluteo: 10.5 })} />);
     await userEvent.click(container.querySelector('[data-group="gluteo"]')!);

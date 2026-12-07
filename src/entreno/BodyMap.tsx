@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { GROUPS, type Group } from '@domain/wodParse.ts';
-import { BACK, FRONT, type BodyView } from './bodyShapes';
+import { BACK, FRONT, VIEWBOX, type BodyView } from './bodyShapes';
 import './entreno.css';
 
 export const GROUP_LABEL: Record<Group, string> = {
@@ -24,7 +24,7 @@ export function level(sets: number): 0 | 1 | 2 | 3 | 4 | 5 {
 function Figure({ view, title, detail, onPick }: { view: BodyView; title: string; detail: Record<Group, number>; onPick: (g: Group) => void }) {
   return (
     <figure className="bm-fig">
-      <svg viewBox="0 0 120 260" role="group" aria-label={title}>
+      <svg viewBox={VIEWBOX} role="group" aria-label={title}>
         <path d={view.outline} className="bm-outline" />
         {view.regions.map((r, i) => {
           const v = detail[r.group] ?? 0;
@@ -37,6 +37,7 @@ function Figure({ view, title, detail, onPick }: { view: BodyView; title: string
             />
           );
         })}
+        {view.lines.map((d, i) => <path key={`l${i}`} d={d} className="bm-line" aria-hidden="true" />)}
       </svg>
       <figcaption>{title}</figcaption>
     </figure>

@@ -71,7 +71,7 @@ export function EntrenoScreen({ deps, today = format(new Date(), 'yyyy-MM-dd') }
 
       {data.pending.map(w => (
         <button key={w.id} type="button" className="card en-pending" onClick={() => setEditing(w)}>
-          <span><b>WOD por revisar · {fmtDay(w.day)}</b><span className="muted"> · {w.exercises.length} ejercicios</span></span>
+          <span><b>WOD por revisar · {fmtDay(w.day)}</b><span className="muted">· {w.exercises.length} ejercicios</span></span>
           <span aria-hidden="true">›</span>
         </button>
       ))}
@@ -98,14 +98,19 @@ export function EntrenoScreen({ deps, today = format(new Date(), 'yyyy-MM-dd') }
 
       {data.confirmed.slice().reverse().map(w => (
         <article key={w.id} className="card en-wod" aria-label={`WOD del ${fmtDay(w.day)}`}>
-          <div className="t">WOD · {fmtDay(w.day)}</div>
-          <ul className="en-ex">
-            {w.exercises.map(e => <li key={e.id}><span className="muted">{BLOCK_LABEL[e.blockType]}</span> {e.name}{e.sets ? ` · ${e.sets} series` : ''}</li>)}
-          </ul>
-          <div className="wr-row">
-            <button type="button" className="btn ghost sm" onClick={() => setEditing(w)}>Editar</button>
-            <button type="button" className="btn ghost sm" onClick={() => remove(w)}>Borrar</button>
-          </div>
+          <details className="en-fold">
+            <summary className="t">
+              WOD · {fmtDay(w.day)}
+              <span className="muted">· {w.exercises.length} {w.exercises.length === 1 ? 'ejercicio' : 'ejercicios'}</span>
+            </summary>
+            <ul className="en-ex">
+              {w.exercises.map(e => <li key={e.id}><span className="muted">{BLOCK_LABEL[e.blockType]}</span> {e.name}{e.sets ? ` · ${e.sets} series` : ''}</li>)}
+            </ul>
+            <div className="wr-row">
+              <button type="button" className="btn ghost sm" onClick={() => setEditing(w)}>Editar</button>
+              <button type="button" className="btn ghost sm" onClick={() => remove(w)}>Borrar</button>
+            </div>
+          </details>
         </article>
       ))}
     </main>
