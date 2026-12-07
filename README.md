@@ -81,6 +81,12 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
 - **Semana sin generar:** aviso el sábado 20:00 y el domingo 12:00 y 20:00 (y el lunes 08:00 si sigue sin generar).
 - Los cambios en Ajustes vuelven a programar los avisos de la semana al momento.
 
+## Cuerpo
+
+- **Peso:** media de 7 días con el cambio en 4 semanas y la grasa (orientativa). Llega desde Salud con el atajo «Hábitos · Salud»; si no aparece, comprueba que la báscula escribe en Salud y que el atajo incluye peso y grasa.
+- **Medidas:** cada 3 semanas (2–4, en Ajustes) el sábado a las 09:00 sale el aviso «Medidas y fotos»; se quita solo al apuntar medidas. Cada zona explica cómo medir; un salto de más del 8 % pide confirmación. El brazo se mide siempre igual (contraído o relajado, en Ajustes).
+- **Fotos:** frontal, lateral y espalda. Se guardan **solo en este iPhone** (nunca se suben); si borras la app, se pierden. **Comparar** pone dos fechas lado a lado.
+
 ## Patrones personales
 
 La app aprende de tus propios datos (últimos 90 días, calculado en el móvil; nada sale a terceros):

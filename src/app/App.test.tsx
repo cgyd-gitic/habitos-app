@@ -15,10 +15,10 @@ test('Entreno muestra su pantalla cuando se le pasa', async () => {
   expect(screen.getByText('pantalla entreno')).toBeInTheDocument();
 });
 
-test('Cuerpo sigue en Próximamente', async () => {
-  render(<App />);
+test('Cuerpo muestra su pantalla cuando se le pasa', async () => {
+  render(<App screens={{ cuerpo: <p>pantalla cuerpo</p> }} />);
   await userEvent.click(screen.getByRole('link', { name: 'Cuerpo' }));
-  expect(screen.getByText('Próximamente')).toBeInTheDocument();
+  expect(screen.getByText('pantalla cuerpo')).toBeInTheDocument();
 });
 
 test('cada pestaña lleva su icono', () => {
