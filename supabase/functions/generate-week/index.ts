@@ -2,7 +2,7 @@
 import { admin, cors, json } from '../_shared/admin.ts';
 import { userFromRequest } from '../_shared/auth.ts';
 import type { Activity, ActivityKind, ContextKind } from '../_shared/domain/activities.ts';
-import { composeWeekActs, expandBlocks, savedActs, shiftDay } from '../_shared/domain/week.ts';
+import { expandBlocks, generationActs, shiftDay } from '../_shared/domain/week.ts';
 import type { NotifKind } from '../_shared/domain/notifications.ts';
 import { deleteWindow, planWeek } from '../_shared/domain/planWeek.ts';
 import type { Supplement } from '../_shared/domain/supplements.ts';
@@ -42,16 +42,11 @@ Deno.serve(async (req) => {
   const template = Object.fromEntries(tplRows.map(r => [Number(r.weekday), (r.activities as Activity[]) ?? []]));
   const blocks = blockRows.map(fromRow);
   const contexts: Record<string, ContextKind> = Object.fromEntries(ctxRows.map(r => [String(r.day), r.kind as ContextKind]));
-  const ownFor = async (ws: string) => {
-    const plan = plans.find(p => p.week_start === ws);
-    // Sin plan, o con solo días especiales: las actividades salen de la plantilla.
-    if (!savedActs(plan as { specials_only?: boolean } | undefined, [])) return null;
-    return (await q(db.from('activity').select('*').eq('week_plan_id', plan!.id))).map(fromRow).filter(a => a.kind !== 'cirugia' && a.kind !== 'congreso');
-  };
-  const acts = [
-    ...composeWeekActs(weekStart, await ownFor(weekStart), template, blocks, contexts),
-    ...composeWeekActs(nextStart, await ownFor(nextStart), template, blocks, contexts),
-  ];
+  const planIds = plans.map(p => String(p.id));
+  const ownRows = planIds.length ? await q(db.from('activity').select('*').in('week_plan_id', planIds)) : [];
+  const ownByPlan: Record<string, Activity[]> = {};
+  ownRows.forEach(r => { (ownByPlan[String(r.week_plan_id)] ??= []).push(fromRow(r)); });
+  const acts = generationActs(weekStart, plans as { id: string; week_start: string; specials_only?: boolean }[], ownByPlan, template, blocks, contexts);
 
   // Días a generar: la semana + los días de bloques de esta semana que caen en la siguiente.
   const days = Array.from({ length: 7 }, (_, i) => shiftDay(weekStart, i));

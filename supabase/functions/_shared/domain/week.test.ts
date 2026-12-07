@@ -1,4 +1,4 @@
-import { expandSurgery, expandCongress, buildWeek, classifyDay, savedActs } from './week.ts';
+import { expandSurgery, expandCongress, buildWeek, classifyDay, savedActs, generationActs } from './week.ts';
 import type { Activity, ActivityKind } from './activities.ts';
 
 let n = 0;
@@ -83,4 +83,21 @@ test('savedActs: un plan de solo días especiales no tiene actividades guardadas
   expect(savedActs(undefined, acts)).toBeNull();
   expect(savedActs({ specials_only: false }, acts)).toBe(acts);
   expect(savedActs({}, acts)).toBe(acts);
+});
+
+test('generationActs: la semana siguiente con solo días especiales sale de la plantilla', () => {
+  const tpl: Record<number, Activity[]> = { 1: [a('crossfit')], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
+  const plans = [{ id: 'p1', week_start: '2026-12-07' }, { id: 'p2', week_start: '2026-12-14', specials_only: true }];
+  const own = { p1: [a('fuerza', { day: '2026-12-08' })], p2: [] };
+  const acts = generationActs('2026-12-07', plans, own, tpl, [], {});
+  expect(acts.filter(x => x.day <= '2026-12-13').map(x => x.kind)).toEqual(['fuerza']);
+  expect(acts.filter(x => x.day >= '2026-12-14').map(x => `${x.day}:${x.kind}`)).toEqual(['2026-12-14:crossfit']);
+});
+
+test('generationActs: sin plan usa la plantilla y deja fuera los bloques guardados en el plan', () => {
+  const tpl: Record<number, Activity[]> = { 1: [a('crossfit')], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
+  const own = { p1: [a('trabajo', { day: '2026-12-09' }), a('cirugia', { day: '2026-12-10', blockId: 'b' })] };
+  const acts = generationActs('2026-12-07', [{ id: 'p1', week_start: '2026-12-07' }], own, tpl, [], {});
+  expect(acts.filter(x => x.day <= '2026-12-13').map(x => x.kind)).toEqual(['trabajo']);
+  expect(acts.filter(x => x.day >= '2026-12-14').map(x => x.kind)).toEqual(['crossfit']);
 });

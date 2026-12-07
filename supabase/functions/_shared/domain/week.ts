@@ -108,6 +108,28 @@ export function composeWeekActs(
 export const savedActs = <T>(plan: { specials_only?: boolean | null } | null | undefined, acts: T[]): T[] | null =>
   plan && !plan.specials_only ? acts : null;
 
+/**
+ * Actividades con las que se generan los avisos: la semana pedida y la siguiente (por los bloques que cruzan).
+ * Cada semana usa sus actividades guardadas (sin bloques, que llegan aparte) o, si no hay plan o es de solo días especiales, la plantilla.
+ */
+export function generationActs(
+  weekStart: string,
+  plans: { id: string; week_start: string; specials_only?: boolean | null }[],
+  ownByPlan: Record<string, Activity[]>,
+  template: Record<number, Activity[]>, blocks: Activity[], contexts: Record<string, ContextKind>,
+): Activity[] {
+  const own = (ws: string) => {
+    const plan = plans.find(p => p.week_start === ws);
+    const acts = savedActs(plan, (plan && ownByPlan[plan.id]) ?? []);
+    return acts && acts.filter(a => a.kind !== 'cirugia' && a.kind !== 'congreso');
+  };
+  const next = shiftDay(weekStart, 7);
+  return [
+    ...composeWeekActs(weekStart, own(weekStart), template, blocks, contexts),
+    ...composeWeekActs(next, own(next), template, blocks, contexts),
+  ];
+}
+
 /** Bloques que pertenecen a la semana: los que EMPIEZAN en ella (con todos sus días, aunque sigan en la siguiente). */
 export function ownBlocksOf(blocks: Activity[], weekStart: string): Activity[] {
   const weekEnd = shiftDay(weekStart, 6);

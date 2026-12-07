@@ -85,9 +85,9 @@ export function SemanaScreen({ weekStart: initialWeek, today = madridToday(), de
     setReview(null); setPatterns(null);
     if (!generable) return;
     deps.loadReview?.(shiftDay(weekStart, -7)).then(r => { if (alive) setReview(r); }).catch(() => undefined);
-    deps.loadPatterns?.(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })).then(p => { if (alive) setPatterns(p); }).catch(() => undefined);
+    deps.loadPatterns?.(today).then(p => { if (alive) setPatterns(p); }).catch(() => undefined);
     return () => { alive = false; };
-  }, [weekStart, generable, deps]);
+  }, [weekStart, generable, today, deps]);
 
   useEffect(() => {
     let alive = true;

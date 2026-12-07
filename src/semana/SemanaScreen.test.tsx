@@ -202,3 +202,36 @@ test('las flechas se desactivan mientras se guarda, para no mezclar semanas', as
   expect(await screen.findByText('Días especiales guardados')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Semana siguiente' })).toBeEnabled();
 });
+
+test('aceptar la confirmación cambia de semana', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  renderSemana(TEMPLATE_WEEK, {}, WED);
+  await screen.findByRole('button', { name: 'Generar semana →' });
+  await keyboardDrag(screen.getByRole('button', { name: 'Festivo' }), screen.getByTestId('day-2026-12-08'));
+  await userEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }));
+  expect(confirm).toHaveBeenCalledTimes(1);
+  expect(await screen.findByText(/Planifica 14–20 dic/)).toBeInTheDocument();
+  confirm.mockRestore();
+});
+
+test('una semana generable con solo días especiales muestra la plantilla más sus días especiales', async () => {
+  const surgery = a('cirugia', { day: '2026-12-16', blockId: 'b5', details: { followUpDays: 0 } });
+  renderSemana(TEMPLATE_WEEK, {
+    loadWeek: async () => ({ plan: null, activities: [], blocks: [surgery], contexts: { '2026-12-15': 'vacaciones' }, specialsOnly: true }),
+  }, { today: '2026-12-12', weekStart: '2026-12-14' });
+  await screen.findByRole('button', { name: 'Generar semana →' });
+  const mon = within(screen.getByTestId('day-2026-12-14'));
+  expect(mon.getByText('CrossFit')).toBeInTheDocument();
+  expect(mon.getByText('Trabajo')).toBeInTheDocument();
+  const tue = within(screen.getByTestId('day-2026-12-15'));
+  expect(tue.getByText('Vacaciones')).toBeInTheDocument();
+  expect(tue.queryByText('Trabajo')).not.toBeInTheDocument();
+  expect(within(screen.getByTestId('day-2026-12-16')).getByText('Cirugía experimental')).toBeInTheDocument();
+});
+
+test('los patrones se piden con la fecha de la pantalla', async () => {
+  const loadPatterns = vi.fn().mockResolvedValue({ daysWithData: 5, insights: [] });
+  renderSemana(TEMPLATE_WEEK, { loadPatterns }, { today: '2026-12-09' });
+  await screen.findByRole('button', { name: 'Generar semana →' });
+  expect(loadPatterns).toHaveBeenCalledWith('2026-12-09');
+});
