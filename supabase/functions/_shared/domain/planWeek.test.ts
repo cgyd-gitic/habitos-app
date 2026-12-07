@@ -26,3 +26,14 @@ test('ventana de borrado en hora local: verano empieza a las 00:00 de Madrid (22
   expect(deleteWindow(['2026-06-01', '2026-06-07'])).toEqual({ from: '2026-05-31T22:00:00.000Z', to: '2026-06-08T01:00:00.000Z' });
   expect(deleteWindow(['2026-12-07', '2026-12-13'])).toEqual({ from: '2026-12-06T23:00:00.000Z', to: '2026-12-14T02:00:00.000Z' });
 });
+
+const act = (day: string, kind: import('./activities.ts').ActivityKind, optional = false) => ({ id: `${day}-${kind}`, day, kind, optional, details: {} });
+const wodDays = (n: ReturnType<typeof planWeek>) => n.filter(x => x.kind === 'subir_wod').map(x => formatInTimeZone(x.fireAt, 'Europe/Madrid', 'yyyy-MM-dd'));
+
+test('«Sube el WOD» solo tras días de CrossFit o CF equipo, y nombra el atajo', () => {
+  const n = planWeek({ ...base, acts: [act('2026-12-07', 'crossfit'), act('2026-12-08', 'cf_equipo'), act('2026-12-09', 'piscina'), act('2026-12-10', 'fuerza'), act('2026-12-11', 'crossfit', true)] });
+  expect(wodDays(n)).toEqual(['2026-12-08', '2026-12-09']);
+  const w = n.find(x => x.kind === 'subir_wod')!;
+  expect(w.body).toBe('Comparte la captura del WOD de ayer con el atajo «Hábitos · WOD».');
+  expect(w.body).not.toMatch(/Cross Hero/);
+});

@@ -11,7 +11,7 @@ export type NotifKind = 'agua' | 'pausa' | 'persona' | 'tiempo_para_ti' | 'desco
 export interface PlannedNotification { fireAt: string; kind: NotifKind; title: string; body: string; data?: Record<string, unknown> }
 export interface NotifSettings { wake: string; disconnect: string; workStart: string; workEnd: string; disabled: NotifKind[] }
 export interface PlanExtras {
-  personsDue: { id: string; name: string }[]; meTime: { start: string; label: string }[]; trainedYesterday: boolean;
+  personsDue: { id: string; name: string }[]; meTime: { start: string; label: string }[]; boxYesterday: boolean;
   supplements?: import('./supplements.ts').Supplement[];
 }
 
@@ -83,7 +83,7 @@ export function planDay(
   const wd = weekdayOf(day);
   if (wd === 6) push('planificar', '09:30', 'Planifica tu semana', '10 minutos para dejar la semana lista.');
   if (wd === 7) push('batch', '10:00', 'Batch cooking', 'Hoy toca preparar los tuppers de la semana.');
-  if (extras.trainedYesterday && !inSurgery) push('subir_wod', '09:15', 'Sube el WOD de ayer', 'Pega el texto o la captura de Cross Hero.');
+  if (extras.boxYesterday && !inSurgery) push('subir_wod', '09:15', 'Sube el WOD de ayer', 'Comparte la captura del WOD de ayer con el atajo «Hábitos · WOD».');
 
   // Suplementos: agrupados por hora; en cirugía van dentro del primer aviso de comida.
   const supps = sortedActive(extras.supplements ?? []);

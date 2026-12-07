@@ -49,7 +49,7 @@ export const demoSemanaDeps: SemanaDeps = {
     for (let i = 0; i < 7; i++) {
       const d = shiftDay(weekStart, i);
       count += planDay(d, acts, w.ctx[d], 78, { wake: '06:15', disconnect: '22:00', workStart: '08:30', workEnd: '18:00', disabled: [] },
-        { personsDue: [], meTime: (store.meTime.get(weekStart) ?? []).filter(m => m.day === d), trainedYesterday: false }).length;
+        { personsDue: [], meTime: (store.meTime.get(weekStart) ?? []).filter(m => m.day === d), boxYesterday: false }).length;
     }
     return { count };
   },

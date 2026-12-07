@@ -1,6 +1,5 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import type { Activity, ContextKind } from './activities.ts';
-import { isTraining } from './activities.ts';
 import { shiftDay } from './week.ts';
 import { madridToUtc, planDay, type NotifSettings, type PlannedNotification } from './notifications.ts';
 import { personsDue } from './today.ts';
@@ -20,7 +19,8 @@ export function planWeek(i: WeekInputs): PlannedNotification[] {
   const lastReminded = new Map<string, string>();
   return i.days.flatMap(day => {
     const yesterday = shiftDay(day, -1);
-    const trainedYesterday = i.acts.some(a => a.day === yesterday && isTraining(a.kind) && !a.optional);
+    // El WOD solo existe tras una clase del box (CrossFit o CF equipo).
+    const boxYesterday = i.acts.some(a => a.day === yesterday && (a.kind === 'crossfit' || a.kind === 'cf_equipo') && !a.optional);
     const due = personsDue(i.persons, i.contacts, day).filter(p => {
       const last = lastReminded.get(p.id);
       return !last || differenceInCalendarDays(parseISO(day), parseISO(last)) >= PERSON_GAP_DAYS;
@@ -28,7 +28,7 @@ export function planWeek(i: WeekInputs): PlannedNotification[] {
     const out = planDay(day, i.acts, i.contexts[day], i.weightKg, i.settings, {
       personsDue: due,
       meTime: i.meTime.filter(m => m.day === day).map(m => ({ start: m.start, label: m.label })),
-      trainedYesterday,
+      boxYesterday,
       supplements: i.supplements,
     });
     out.filter(n => n.kind === 'persona').forEach(n => lastReminded.set(String(n.data?.personId), day));
