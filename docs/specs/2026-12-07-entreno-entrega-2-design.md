@@ -40,7 +40,6 @@ La entrega 1 ya guarda los WOD confirmados, los kg por serie y el volumen semana
 - Mismo stack: Supabase (Postgres + RLS), React PWA, TDD y repositorio público.
 - La lógica va en un módulo puro y probado en `supabase/functions/_shared/domain/` (alias `@domain`), como `volume.ts`.
 - **Material de box:** barra olímpica y discos, rack, mancuernas, kettlebells, barra de dominadas, anillas, cajón, bandas, GHD, remo o bici, balón medicinal y trineo. No se cuenta con banco.
-- La persona no tiene lesiones ni movimientos que evitar.
 
 ## Enfoques considerados
 
