@@ -20,3 +20,16 @@ test('clearDraft y datos corruptos', () => {
   localStorage.setItem('habitos.fuerza.borrador', '{roto');
   expect(loadDraft('s1')).toBeNull();
 });
+
+import { draftFromPlan } from './strengthDraft';
+import { PLAN } from './strengthFixture';
+
+test('draftFromPlan: una serie por objetivo, kg sugerido, sin marcar', () => {
+  const dr = draftFromPlan('s1', PLAN);
+  expect(dr.sets.length).toBe(PLAN.ejercicios.reduce((t, e) => t + e.series, 0));
+  expect(dr.sets[0]).toEqual({ exercise: 'hip_thrust', setIdx: 0, kg: 82.5, reps: null, done: false });
+});
+test('draftFromPlan con series guardadas (editar): las guardadas, marcadas', () => {
+  const dr = draftFromPlan('s1', PLAN, [{ exercise: 'hip_thrust', setIdx: 0, kg: 82.5, reps: 8 }]);
+  expect(dr.sets).toEqual([{ exercise: 'hip_thrust', setIdx: 0, kg: 82.5, reps: 8, done: true }]);
+});
