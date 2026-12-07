@@ -20,3 +20,23 @@
 .bm-table table { width: 100%; border-collapse: collapse; margin-top: 6px; }
 .bm-table th, .bm-table td { text-align: left; padding: 3px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
 .bm-table td { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Revisión del WOD */
+.wr-date { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+.wr input, .wr select { border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; background: #fff; color: var(--ink); min-width: 0; }
+.wr-ex { border: 0; border-top: 1px solid var(--line); padding: 10px 0 8px; margin: 0; }
+.wr-ex:first-of-type { border-top: 0; padding-top: 2px; }
+.wr-row { display: flex; gap: 6px; align-items: center; }
+.wr-name { flex: 1; font-weight: 600; }
+.wr-meta { margin-top: 6px; }
+.wr-meta input { width: 90px; }
+.wr-x { border: 0; background: var(--soft); color: var(--muted); width: 36px; height: 36px; border-radius: 10px; font-size: 18px; cursor: pointer; }
+.wr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.wr-chips .chip { cursor: pointer; }
+.wr .wr-add { padding: 3px 6px; border-radius: 7px; font-size: 16px; }
+.wr-sets { margin-top: 8px; display: grid; gap: 6px; }
+.wr-set { display: grid; grid-template-columns: 18px 1fr 1fr; gap: 6px; align-items: center; font-size: 13px; }
+label.wr-set { grid-template-columns: auto 1fr; margin-top: 8px; color: var(--muted); }
+.btn.sm { width: auto; padding: 8px 12px; font-size: 13px; font-weight: 600; border-radius: 10px; }
+.wr-actions { display: grid; gap: 8px; margin-top: 12px; }
+.wr-err { color: #b42318; font-size: 13px; }
