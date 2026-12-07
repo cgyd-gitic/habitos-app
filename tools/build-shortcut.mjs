@@ -1,6 +1,7 @@
 // Genera los Atajos «Hábitos · Salud» y «Hábitos · Entrenos» como plist XML (sin secretos: el token se pide al añadirlos).
 // Uso: node tools/build-shortcut.mjs <project-ref> <carpeta-salida>
-// Después: plutil -convert binary1 y `shortcuts sign --mode anyone` (ver docs/atajo-salud.md).
+// Después: plutil -convert binary1 -o X.unsigned.shortcut y `shortcuts sign --mode anyone` (la entrada debe acabar en .shortcut).
+// Nombres de tipo = los que guarda Atajos (p. ej. «Active Calories», no «Active Energy»).
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 
@@ -112,7 +113,7 @@ function shortcut(name, blocks) {
 
 const q = (metric, type, unit) => ({ type, unit, groupByDay: true, days: 7, line: [`q|${metric}|`, repeatItem('Start Date', true), '|', repeatItem('Value')] });
 const salud = shortcut('Hábitos · Salud', [
-  q('steps', 'Steps', 'count'), q('rhr', 'Resting Heart Rate', 'count/min'), q('hrv', 'Heart Rate Variability'), q('weight', 'Weight', 'kg'), q('fat', 'Body Fat Percentage'), q('active', 'Active Energy', 'kcal'), q('exercise', 'Exercise Time', 'min'),
+  q('steps', 'Steps', 'count'), q('rhr', 'Resting Heart Rate', 'count/min'), q('hrv', 'Heart Rate Variability'), q('weight', 'Weight', 'kg'), q('fat', 'Body Fat Percentage'), q('active', 'Active Calories', 'kcal'), q('exercise', 'Exercise Time', 'min'),
   { type: 'Sleep', groupByDay: false, days: 2, line: ['s|', repeatItem('Start Date', true), '|', repeatItem('End Date', true), '|', repeatItem('Value')] },
 ]);
 // Entrenos: «Buscar muestras de salud» no ofrece el tipo Entrenamientos en iOS; se dejan para otra vía.
