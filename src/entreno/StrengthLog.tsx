@@ -7,8 +7,10 @@ const toNum = (s: string) => { const t = s.trim().replace(',', '.'); if (!t) ret
 const fmt = (n: number | null) => (n === null ? '' : String(n).replace('.', ','));
 const SAVE_ERROR = 'No se pudo guardar. Vuelve a intentarlo.';
 
-export function StrengthLog({ draft, history, onChange, onFinish, onDiscard }: {
+export function StrengthLog({ draft, history, onChange, onFinish, onDiscard, onCancel }: {
   draft: StrengthDraft; history: PastStrength[]; onChange(d: StrengthDraft): void; onFinish(d: StrengthDraft): Promise<void>; onDiscard(): Promise<void>;
+  /** Al editar una sesión ya hecha: salir sin cambios en lugar de descartarla. */
+  onCancel?(): void;
 }) {
   const [text, setText] = useState<Record<string, string>>({});
   const [rest, setRest] = useState<{ seconds: number; key: number } | null>(null);
@@ -31,9 +33,12 @@ export function StrengthLog({ draft, history, onChange, onFinish, onDiscard }: {
 
   function swap(i: number) {
     const old = draft.plan.ejercicios[i];
+    const marked = draft.sets.filter(s => s.exercise === old.id && s.done).length;
+    if (marked && !window.confirm(`Tienes ${marked} ${marked === 1 ? 'serie marcada' : 'series marcadas'} de ${old.nombre}. Si cambias, no se guardarán. ¿Cambiar igualmente?`)) return;
     const plan = swapExercise(draft.plan, i, history);
     const e = plan.ejercicios[i];
     if (e.id === old.id) return;
+    setText(t => Object.fromEntries(Object.entries(t).filter(([k]) => !k.startsWith(`${old.id}:`) && !k.startsWith(`${e.id}:`))));
     const fresh = Array.from({ length: e.series }, (_, k) => ({ exercise: e.id, setIdx: k, kg: e.kg, reps: null, done: false }));
     onChange({ ...draft, plan, sets: [...draft.sets.filter(s => s.exercise !== old.id), ...fresh] });
   }
@@ -80,7 +85,9 @@ export function StrengthLog({ draft, history, onChange, onFinish, onDiscard }: {
       {error && <p role="alert" className="wr-err">{error}</p>}
       <div className="wr-actions">
         <button type="button" className="btn" disabled={busy} onClick={finish}>Terminar sesión</button>
-        <button type="button" className="btn ghost" disabled={busy} onClick={discard}>Descartar sesión</button>
+        {onCancel
+          ? <button type="button" className="btn ghost" disabled={busy} onClick={onCancel}>Cancelar</button>
+          : <button type="button" className="btn ghost" disabled={busy} onClick={discard}>Descartar sesión</button>}
       </div>
       {rest && <RestTimer key={rest.key} seconds={rest.seconds} onDone={() => setRest(null)} />}
     </div>

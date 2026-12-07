@@ -70,3 +70,30 @@ test('Descartar pide confirmación', async () => {
   expect(s.props.onDiscard).toHaveBeenCalled();
   confirm.mockRestore();
 });
+
+test('Cambiar con series marcadas pide confirmación; volver a la opción no enseña textos viejos', () => {
+  const s = setup();
+  fireEvent.change(screen.getByLabelText('Hip thrust con barra · serie 1 · reps'), { target: { value: '8' } });
+  s.rerender();
+  fireEvent.click(screen.getByRole('button', { name: 'Marcar serie 1 de Hip thrust con barra' }));
+  s.rerender();
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar Hip thrust con barra' }));
+  expect(s.last.plan.ejercicios[0].id).toBe('hip_thrust');
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar Hip thrust con barra' }));
+  s.rerender();
+  expect(s.last.plan.ejercicios[0].id).not.toBe('hip_thrust');
+  const n = PLAN.ejercicios[0].opciones.length;
+  for (let k = 1; k < n; k++) { fireEvent.click(screen.getByRole('button', { name: `Cambiar ${s.last.plan.ejercicios[0].nombre}` })); s.rerender(); }
+  expect(s.last.plan.ejercicios[0].id).toBe('hip_thrust');
+  expect(screen.getByLabelText('Hip thrust con barra · serie 1 · reps')).toHaveValue('');
+  confirm.mockRestore();
+});
+
+test('al editar hay «Cancelar» y no «Descartar sesión»', () => {
+  const onCancel = vi.fn();
+  setup({ onCancel });
+  expect(screen.queryByRole('button', { name: 'Descartar sesión' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  expect(onCancel).toHaveBeenCalled();
+});

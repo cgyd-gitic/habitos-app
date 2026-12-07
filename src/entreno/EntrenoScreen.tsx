@@ -39,6 +39,7 @@ export function EntrenoScreen({ deps, today = format(new Date(), 'yyyy-MM-dd') }
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<WodView | null>(null);
   const [log, setLog] = useState<StrengthDraft | null>(null);
+  const [editingDone, setEditingDone] = useState(false);
   const [strErr, setStrErr] = useState('');
   const reload = useCallback(() => deps.load(today).then(d => { setData(d); setError(''); }).catch(e => setError((e as Error).message)), [deps, today]);
   useEffect(() => { void reload(); }, [reload]);
@@ -76,9 +77,10 @@ export function EntrenoScreen({ deps, today = format(new Date(), 'yyyy-MM-dd') }
           onChange={x => { setLog(x); saveDraft(x); }}
           onFinish={async x => {
             await deps.finishStrength(x.sessionId, x.plan, x.sets.filter(s => s.done).map(s => ({ exercise: s.exercise, setIdx: s.setIdx, kg: s.kg, reps: s.reps })));
-            clearDraft(); setLog(null); await reload();
+            clearDraft(); setLog(null); setEditingDone(false); await reload();
           }}
           onDiscard={async () => { await deps.discardStrength(log.sessionId); clearDraft(); setLog(null); await reload(); }}
+          onCancel={editingDone ? () => { clearDraft(); setLog(null); setEditingDone(false); } : undefined}
         />
       </main>
     );
@@ -105,8 +107,8 @@ export function EntrenoScreen({ deps, today = format(new Date(), 'yyyy-MM-dd') }
       saveDraft(d); setLog(d);
     } catch { setStrErr('No se pudo empezar. Vuelve a intentarlo.'); }
   }
-  function resume() { if (saved) setLog(loadDraft(saved.id) ?? draftFromPlan(saved.id, saved.plan)); }
-  function editStrength() { if (saved) { const d = draftFromPlan(saved.id, saved.plan, saved.sets); saveDraft(d); setLog(d); } }
+  function resume() { if (saved) setEditingDone(false); if (saved) setLog(loadDraft(saved.id) ?? draftFromPlan(saved.id, saved.plan)); }
+  function editStrength() { if (saved) { const d = draftFromPlan(saved.id, saved.plan, saved.sets); saveDraft(d); setEditingDone(true); setLog(d); } }
 
   async function remove(w: WodView) {
     if (!window.confirm(`¿Borrar el WOD del ${fmtDay(w.day)}? Saldrá del volumen.`)) return;

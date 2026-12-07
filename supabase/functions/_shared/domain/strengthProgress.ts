@@ -33,17 +33,21 @@ export function suggestLoad(ex: CatalogExercise, reps: [number, number], history
   const mine = last.sets.filter(s => s.exercise === ex.id);
   const when = shortDay(last.day);
 
+  // Una serie marcada sin repeticiones no dice nada del rendimiento: no cuenta como 0.
+  const withReps = (xs: LoggedSet[]) => xs.filter(s => s.reps !== null && s.reps !== undefined);
   if (ex.carga === 'corporal') {
-    const all = mine.every(s => (s.reps ?? 0) >= max);
+    if (!withReps(mine).length) return { kg: null, lastre: false, motivo: `Apunta las repeticiones de cada serie para saber cuándo subir.` };
+    const all = withReps(mine).every(s => (s.reps ?? 0) >= max);
     return all
       ? { kg: null, lastre: !noSubir, motivo: noSubir ? `Mantén las repeticiones: hoy no se sube.` : `Completaste ${mine.length} × ${max} el ${when}: añade lastre.` }
-      : { kg: null, lastre: false, motivo: `Suma repeticiones hasta ${max} en todas las series (el ${when} hiciste ${mine.map(s => s.reps ?? 0).join(', ')}).` };
+      : { kg: null, lastre: false, motivo: `Suma repeticiones hasta ${max} en todas las series (el ${when} hiciste ${withReps(mine).map(s => s.reps).join(', ')}).` };
   }
 
   const ref = referenceKg(mine);
   if (ref === null) return none;
-  const atRef = mine.filter(s => s.kg === ref);
+  const atRef = withReps(mine.filter(s => s.kg === ref));
   const step = STEP_KG[ex.carga];
+  if (!atRef.length) return { kg: ref, lastre: false, motivo: `Repites ${kgText(ref)}: apunta las repeticiones para poder subir.` };
   if (atRef.every(s => (s.reps ?? 0) >= max)) {
     if (noSubir) return { kg: ref, lastre: false, motivo: `Mantienes ${kgText(ref)}: hoy no se sube peso.` };
     const kg = ref + step;

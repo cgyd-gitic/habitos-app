@@ -54,3 +54,19 @@ describe('suggestLoad', () => {
 it('exactamente la mitad por debajo del mínimo no baja', () => {
   expect(suggestLoad(BS, [6, 8], [sess('d', 'back_squat', [[80, 5], [80, 5], [80, 6], [80, 8]])], false).kg).toBe(80);
 });
+
+describe('series marcadas sin repeticiones', () => {
+  it('no cuentan como 0: sin reps apuntadas se repite el peso y se pide apuntarlas', () => {
+    const r = suggestLoad(BS, [6, 8], [sess('d', 'back_squat', [[80, null], [80, null], [80, null], [80, null]])], false);
+    expect(r.kg).toBe(80);
+    expect(r.motivo).toMatch(/apunta las repeticiones/i);
+  });
+  it('se ignoran las que no tienen reps al decidir', () => {
+    expect(suggestLoad(BS, [6, 8], [sess('d', 'back_squat', [[80, 8], [80, null], [80, 8], [80, null]])], false).kg).toBe(82.5);
+  });
+  it('peso corporal sin reps: no dice «hiciste 0»', () => {
+    const r = suggestLoad(BW, [10, 15], [sess('d', 'fondos_anillas', [[null, null], [null, null]])], false);
+    expect(r.motivo).not.toMatch(/\b0\b/);
+    expect(r.lastre).toBe(false);
+  });
+});

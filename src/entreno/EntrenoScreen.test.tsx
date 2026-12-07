@@ -110,6 +110,19 @@ describe('EntrenoScreen', () => {
 });
 
 describe('EntrenoScreen · sesión de fuerza', () => {
+  it('Editar una sesión hecha y cancelar no borra nada', async () => {
+    const plan = buildSession({ day: '2026-12-08', weekVolume: [], last48: [], history: [], sleepMin: null, longDay: null });
+    const s = { id: 'h', day: '2026-12-08', status: 'hecha' as const, plan, sets: [{ exercise: 'hip_thrust', setIdx: 0, kg: 80, reps: 8 }] };
+    const d = deps({ today: '2026-12-08', strength: [s] });
+    render(<EntrenoScreen deps={d} today="2026-12-08" />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    expect(screen.queryByRole('button', { name: 'Descartar sesión' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(d.discardStrength).not.toHaveBeenCalled();
+    expect(await screen.findByText('Hecha')).toBeInTheDocument();
+    expect(localStorage.getItem('habitos.fuerza.borrador')).toBeNull();
+  });
+
   const T = '2026-12-08';
   const base = (x: Partial<EntrenoData> = {}): Partial<EntrenoData> => ({ today: T, ...x });
   beforeEach(() => localStorage.clear());
