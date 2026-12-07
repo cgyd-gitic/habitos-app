@@ -63,14 +63,16 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
 3. Completa el primer uso (perfil, semana tipo, avisos, Salud) y permite las notificaciones.
 4. Si algún día dejan de llegar avisos, abre la app: vuelve a registrar el dispositivo sola.
 5. Crea el Atajo de Salud siguiendo [docs/atajo-salud.md](docs/atajo-salud.md) con tu `HEALTH_INGEST_TOKEN`; ejecútalo y comprueba que Hoy muestra el sueño.
-6. (Opcional) Activa «Pregunta a Claude» siguiendo [docs/claude.md](docs/claude.md): guarda tu `ANTHROPIC_API_KEY` como secreto de Supabase.
-7. El sábado, en **Semana**, coloca las actividades y pulsa **Generar semana →**.
+6. Añade el Atajo **«Hábitos · WOD»** siguiendo [docs/atajo-wod.md](docs/atajo-wod.md), con el mismo token. Compartir una captura del WOD lo deja por revisar en **Entreno**.
+7. (Opcional) Activa «Pregunta a Claude» siguiendo [docs/claude.md](docs/claude.md): guarda tu `ANTHROPIC_API_KEY` como secreto de Supabase.
+8. El sábado, en **Semana**, coloca las actividades y pulsa **Generar semana →**.
 
 ## Uso semanal
 
 - **Sábado:** planificar la semana (aviso a las 09:30). Cirugías, congresos y festivos se arrastran al día; ⓘ abre los detalles.
 - **Domingo:** batch cooking (aviso a las 10:00).
 - **Día siguiente a un WOD:** subir los entrenos de Cross Hero (aviso a las 09:15).
+- **WOD:** comparte la captura con «Hábitos · WOD» (lunes, martes y miércoles tras entrenar; jueves por la mañana) y confírmalo en **Entreno**.
 - En cirugía solo hay avisos de agua y comida, silenciosos. Para silenciarlos 4 h usa el botón **Silenciar 4 h** de Hoy (en iPhone los avisos no muestran botones).
 - «Tiempo para ti» está protegido: ningún otro aviso 30 min antes o después.
 - **Bebidas:** «+250 ml» apunta agua; «Otra bebida» apunta café, batido, té… con cantidades aproximadas. Todo lo que no lleva alcohol cuenta para el agua; la cafeína se suma (máx. 400 mg/día).
@@ -92,4 +94,4 @@ La app aprende de tus propios datos (últimos 90 días, calculado en el móvil; 
 | `supabase/functions/_shared/domain/` | lógica pura compartida (semana, avisos, salud, Hoy) con tests |
 | `supabase/functions/` | Edge Functions: `ingest-health`, `generate-week`, `push-dispatch`, `snooze` |
 | `supabase/migrations/` | esquema y RLS |
-| `docs/` | guías del Atajo de Salud y de Claude |
+| `docs/` | guías de los Atajos de Salud y WOD, y de Claude |

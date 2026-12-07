@@ -118,7 +118,7 @@ const salud = shortcut('Hábitos · Salud', [
 ]);
 // Entrenos: «Buscar muestras de salud» no ofrece el tipo Entrenamientos en iOS; se dejan para otra vía.
 
-// ---------- WOD (prueba): captura → texto (Apple) → Preguntar a Claude (app del iPhone, sin API) → mostrar ----------
+// ---------- WOD: captura(s) → texto (Apple) → Preguntar a Claude (app del iPhone, sin API) → ingest-wod ----------
 const CLAUDE_ACTION = 'com.anthropic.claude.ClaudeAppIntentsExtension';
 const askClaude = (uuid, message) => action(CLAUDE_ACTION, {
   AppIntentDescriptor: { AppIntentIdentifier: 'ClaudeAppIntentsExtension', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', TeamIdentifier: 'Q6L2SF6YDW' },
@@ -129,25 +129,41 @@ Devuelve SOLO un JSON válido, sin explicaciones ni bloque de código, con esta 
 {"fecha":"AAAA-MM-DD o null","bloques":[{"tipo":"fuerza|metcon|gimnasticos|accesorio|otro","formato":"p. ej. 5x5, EMOM 12, AMRAP 15, For time","ejercicios":[{"nombre":"nombre estándar en inglés","patron":"sentadilla|bisagra|empuje|tiron|olimpico|core|cardio|otro","grupos":["cuadriceps|gluteo|isquios|gemelo|pecho|espalda|hombro|biceps|triceps|core"],"series":número o null,"reps":"texto o null","carga":"texto o null"}]}]}
 No inventes ejercicios que no aparezcan. Texto del WOD:
 `;
-function wodTest() {
-  const ocr = U(), ask = U();
+/** «Hábitos · WOD»: una o varias capturas → texto (Apple) → Preguntar a Claude (app del iPhone, sin API) → ingest-wod. */
+function wodShortcut() {
+  const tokenUUID = U(), group = U(), ocr = U(), endRep = U(), ask = U(), body = U(), urlUUID = U();
   return {
     WFWorkflowClientVersion: '2607.0.2', WFWorkflowMinimumClientVersion: 900, WFWorkflowMinimumClientVersionString: '900',
     WFWorkflowIcon: { WFWorkflowIconStartColor: 4282601983, WFWorkflowIconGlyphNumber: 59446 },
-    WFWorkflowImportQuestions: [],
+    WFWorkflowImportQuestions: [{ ActionIndex: 1, Category: 'Parameter', DefaultValue: '', ParameterKey: 'WFTextActionText', Text: 'Pega tu token de Hábitos' }],
     WFWorkflowInputContentItemClasses: ['WFImageContentItem'], WFWorkflowOutputContentItemClasses: [],
     WFWorkflowTypes: ['ActionExtension'], WFQuickActionSurfaces: [],
     WFWorkflowHasShortcutInputVariables: true, WFWorkflowHasOutputFallback: false,
     WFWorkflowActions: [
-      action('is.workflow.actions.comment', { WFCommentActionText: 'Prueba: comparte una captura de un WOD con este atajo. Claude (tu cuenta, sin API) devuelve los ejercicios.' }),
-      action('is.workflow.actions.extracttextfromimage', { UUID: ocr, WFImage: { Value: { Type: 'ExtensionInput' }, WFSerializationType: 'WFTextTokenAttachment' } }),
-      askClaude(ask, tokens([WOD_PROMPT, out(ocr, 'Text from Image')])),
-      action('is.workflow.actions.showresult', { Text: tokens([out(ask, 'Claude')]) }),
+      action('is.workflow.actions.comment', { WFCommentActionText: 'Hábitos · WOD: comparte una o varias capturas del WOD. Claude (tu cuenta, sin API) lo lee y queda por revisar en Entreno. El token se pide al añadir el atajo.' }),
+      action('is.workflow.actions.gettext', { UUID: tokenUUID, WFTextActionText: '' }),
+      action('is.workflow.actions.repeat.each', { GroupingIdentifier: group, WFControlFlowMode: 0, WFInput: { Value: { Type: 'ExtensionInput' }, WFSerializationType: 'WFTextTokenAttachment' } }),
+      action('is.workflow.actions.extracttextfromimage', { UUID: ocr, WFImage: { Value: { Type: 'Variable', VariableName: 'Repeat Item' }, WFSerializationType: 'WFTextTokenAttachment' } }),
+      action('is.workflow.actions.repeat.each', { GroupingIdentifier: group, WFControlFlowMode: 2, UUID: endRep }),
+      askClaude(ask, tokens([WOD_PROMPT, out(endRep, 'Repeat Results')])),
+      action('is.workflow.actions.gettext', { UUID: body, WFTextActionText: tokens([out(ask, 'Claude')]) }),
+      action('is.workflow.actions.downloadurl', {
+        UUID: urlUUID, WFURL: `https://${ref}.supabase.co/functions/v1/ingest-wod`, WFHTTPMethod: 'POST', ShowHeaders: true, WFHTTPBodyType: 'File',
+        WFRequestVariable: { Value: out(body, 'Text'), WFSerializationType: 'WFTextTokenAttachment' },
+        WFHTTPHeaders: {
+          Value: { WFDictionaryFieldValueItems: [
+            { WFItemType: 0, WFKey: tokens(['Authorization']), WFValue: tokens(['Bearer ', out(tokenUUID, 'Text')]) },
+            { WFItemType: 0, WFKey: tokens(['Content-Type']), WFValue: tokens(['text/plain; charset=utf-8']) },
+          ] },
+          WFSerializationType: 'WFDictionaryFieldValue',
+        },
+      }),
+      action('is.workflow.actions.notification', { WFNotificationActionTitle: 'Hábitos · WOD', WFNotificationActionBody: tokens([out(urlUUID, 'Contents of URL')]) }),
     ],
   };
 }
 
 mkdirSync(outDir, { recursive: true });
-writeFileSync(`${outDir}/Habitos-WOD-prueba.xml.plist`, doc(wodTest()));
+writeFileSync(`${outDir}/Habitos-WOD.xml.plist`, doc(wodShortcut()));
 writeFileSync(`${outDir}/Habitos-Salud.xml.plist`, doc(salud));
 console.log('ok', outDir);
