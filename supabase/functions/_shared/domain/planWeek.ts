@@ -18,9 +18,8 @@ export interface WeekInputs {
 export function planWeek(i: WeekInputs): PlannedNotification[] {
   const lastReminded = new Map<string, string>();
   return i.days.flatMap(day => {
-    const yesterday = shiftDay(day, -1);
-    // El WOD solo existe tras una clase del box (CrossFit o CF equipo).
-    const boxYesterday = i.acts.some(a => a.day === yesterday && (a.kind === 'crossfit' || a.kind === 'cf_equipo') && !a.optional);
+    // El WOD solo existe si hay clase del box (CrossFit o CF equipo); es por la mañana, así que se avisa ese mismo día.
+    const boxToday = i.acts.some(a => a.day === day && (a.kind === 'crossfit' || a.kind === 'cf_equipo') && !a.optional);
     const due = personsDue(i.persons, i.contacts, day).filter(p => {
       const last = lastReminded.get(p.id);
       return !last || differenceInCalendarDays(parseISO(day), parseISO(last)) >= PERSON_GAP_DAYS;
@@ -28,7 +27,7 @@ export function planWeek(i: WeekInputs): PlannedNotification[] {
     const out = planDay(day, i.acts, i.contexts[day], i.weightKg, i.settings, {
       personsDue: due,
       meTime: i.meTime.filter(m => m.day === day).map(m => ({ start: m.start, label: m.label })),
-      boxYesterday,
+      boxToday,
       supplements: i.supplements,
     });
     out.filter(n => n.kind === 'persona').forEach(n => lastReminded.set(String(n.data?.personId), day));

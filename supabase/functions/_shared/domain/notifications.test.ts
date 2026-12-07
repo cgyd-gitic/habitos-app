@@ -6,7 +6,7 @@ const act = (day: string, kind: ActivityKind, start?: string, end?: string, deta
   ({ id: `${day}-${kind}-${start}`, day, kind, start, end, optional: false, details });
 
 const S: NotifSettings = { wake: '06:15', disconnect: '22:00', workStart: '08:30', workEnd: '18:00', disabled: [] };
-const NO_EXTRAS = { personsDue: [], meTime: [], boxYesterday: false };
+const NO_EXTRAS = { personsDue: [], meTime: [], boxToday: false };
 const TRABAJO_DAY = [act('2026-12-07', 'crossfit', '07:00', '08:00'), act('2026-12-07', 'trabajo')];
 const SURGERY_D1 = [act('2026-12-09', 'cirugia', '08:00', '24:00', { phase: 'dia1' })];
 const FREE_DAY: Activity[] = [];
@@ -84,9 +84,9 @@ test('sábado planificar 09:30, domingo batch 10:00', () => {
   expect(planDay('2026-12-07', TRABAJO_DAY, undefined, 80, S, NO_EXTRAS).some(x => x.kind === 'planificar' || x.kind === 'batch')).toBe(false);
 });
 
-test('subir WOD a las 09:15 si entrenó ayer y no es cirugía', () => {
-  expect(toMadridHHmm(planDay('2026-12-08', FREE_DAY, undefined, 80, S, { ...NO_EXTRAS, boxYesterday: true }).find(x => x.kind === 'subir_wod')!.fireAt)).toBe('09:15');
-  expect(planDay('2026-12-09', SURGERY_D1, undefined, 80, S, { ...NO_EXTRAS, boxYesterday: true }).some(x => x.kind === 'subir_wod')).toBe(false);
+test('subir WOD a las 09:15 si hoy hay clase del box y no es cirugía', () => {
+  expect(toMadridHHmm(planDay('2026-12-08', FREE_DAY, undefined, 80, S, { ...NO_EXTRAS, boxToday: true }).find(x => x.kind === 'subir_wod')!.fireAt)).toBe('09:15');
+  expect(planDay('2026-12-09', SURGERY_D1, undefined, 80, S, { ...NO_EXTRAS, boxToday: true }).some(x => x.kind === 'subir_wod')).toBe(false);
 });
 
 test('tiempo para ti a su hora', () => {

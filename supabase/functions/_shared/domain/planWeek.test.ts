@@ -30,10 +30,11 @@ test('ventana de borrado en hora local: verano empieza a las 00:00 de Madrid (22
 const act = (day: string, kind: import('./activities.ts').ActivityKind, optional = false) => ({ id: `${day}-${kind}`, day, kind, optional, details: {} });
 const wodDays = (n: ReturnType<typeof planWeek>) => n.filter(x => x.kind === 'subir_wod').map(x => formatInTimeZone(x.fireAt, 'Europe/Madrid', 'yyyy-MM-dd'));
 
-test('«Sube el WOD» solo tras días de CrossFit o CF equipo, y nombra el atajo', () => {
+test('«Sube el WOD» a las 9:15 del mismo día de CrossFit o CF equipo, para el WOD de esa mañana', () => {
   const n = planWeek({ ...base, acts: [act('2026-12-07', 'crossfit'), act('2026-12-08', 'cf_equipo'), act('2026-12-09', 'piscina'), act('2026-12-10', 'fuerza'), act('2026-12-11', 'crossfit', true)] });
-  expect(wodDays(n)).toEqual(['2026-12-08', '2026-12-09']);
+  expect(wodDays(n)).toEqual(['2026-12-07', '2026-12-08']);
   const w = n.find(x => x.kind === 'subir_wod')!;
-  expect(w.body).toBe('Comparte la captura del WOD de ayer con el atajo «Hábitos · WOD».');
-  expect(w.body).not.toMatch(/Cross Hero/);
+  expect(formatInTimeZone(w.fireAt, 'Europe/Madrid', 'HH:mm')).toBe('09:15');
+  expect(w.title).toBe('Sube el WOD de hoy');
+  expect(w.body).toBe('Comparte la captura del WOD de hoy con el atajo «Hábitos · WOD».');
 });

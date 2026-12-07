@@ -71,7 +71,7 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
 
 - **Sábado:** planificar la semana (aviso a las 09:30). Cirugías, congresos y festivos se arrastran al día; ⓘ abre los detalles.
 - **Domingo:** batch cooking (aviso a las 10:00).
-- **Día siguiente a un WOD:** subir los entrenos de Cross Hero (aviso a las 09:15).
+- **Días de CrossFit o CF equipo:** aviso a las 09:15 para subir el WOD de esa mañana con el atajo «Hábitos · WOD».
 - **WOD:** comparte la captura con «Hábitos · WOD» (lunes, martes y miércoles tras entrenar; jueves por la mañana) y confírmalo en **Entreno**.
 - En cirugía solo hay avisos de agua y comida, silenciosos. Para silenciarlos 4 h usa el botón **Silenciar 4 h** de Hoy (en iPhone los avisos no muestran botones).
 - «Tiempo para ti» está protegido: ningún otro aviso 30 min antes o después.
