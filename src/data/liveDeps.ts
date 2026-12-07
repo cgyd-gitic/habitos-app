@@ -15,7 +15,7 @@ import type { HoySource } from '../hoy/HoyContainer';
 import type { AjustesDeps, Person, Settings } from '../ajustes/AjustesScreen';
 import { pushState, subscribe } from '../push/subscribe';
 import { getSupabase } from './supabase';
-import { loadEntreno, confirmWod, deleteWod } from './entrenoRepo';
+import { loadEntreno, confirmWod, deleteWod, startStrength, finishStrength, discardStrength } from './entrenoRepo';
 import type { EntrenoDeps } from '../entreno/EntrenoScreen';
 
 /** Envía una operación de la cola sin conexión. */
@@ -146,6 +146,9 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Pr
     },
     entreno: {
       load: today => loadEntreno(today, db),
+      startStrength: (day, plan) => startStrength(day, plan, db),
+      finishStrength: (id, plan, sets) => finishStrength(id, plan, sets, db),
+      discardStrength: id => discardStrength(id, db),
       confirm: i => confirmWod(i, db),
       remove: id => deleteWod(id, db),
     },

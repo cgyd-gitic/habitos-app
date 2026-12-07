@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { buildSession, type SessionPlan } from '@domain/strengthPlan.ts';
 import userEvent from '@testing-library/user-event';
 import type { EntrenoData, WodExerciseRow, WodView } from '../data/entrenoRepo';
 import { EntrenoScreen, type EntrenoDeps } from './EntrenoScreen';
@@ -22,11 +23,14 @@ const W3: WodView = { id: 'w3', day: '2026-12-10', status: 'confirmado', sets: [
 const P1: WodView = { id: 'p1', day: '2026-12-08', status: 'pendiente', sets: [], exercises: [ex({ name: 'Deadlift', pattern: 'bisagra', groups: ['isquios'], sets: 3, reps: '5' })] };
 
 function deps(data: Partial<EntrenoData> = {}) {
-  const full: EntrenoData = { today: '2026-12-10', weekStart: '2026-12-07', pending: [], confirmed: [], ...data };
+  const full: EntrenoData = { today: '2026-12-10', weekStart: '2026-12-07', pending: [], confirmed: [], strength: [], acts: [], sleepByDay: {}, workEnd: '18:00', ...data };
   const d: EntrenoDeps = {
     load: vi.fn().mockResolvedValue(full),
     confirm: vi.fn().mockResolvedValue(undefined),
     remove: vi.fn().mockResolvedValue(undefined),
+    startStrength: vi.fn().mockResolvedValue('s1'),
+    finishStrength: vi.fn().mockResolvedValue(undefined),
+    discardStrength: vi.fn().mockResolvedValue(undefined),
   };
   return d;
 }
@@ -102,5 +106,87 @@ describe('EntrenoScreen', () => {
     const d = deps(); (d.load as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('sin red'));
     render(<EntrenoScreen deps={d} today="2026-12-10" />);
     expect(await screen.findByText(/No se pudo cargar: sin red/)).toBeInTheDocument();
+  });
+});
+
+describe('EntrenoScreen · sesión de fuerza', () => {
+  const T = '2026-12-08';
+  const base = (x: Partial<EntrenoData> = {}): Partial<EntrenoData> => ({ today: T, ...x });
+  beforeEach(() => localStorage.clear());
+
+  async function start(d: EntrenoDeps) {
+    render(<EntrenoScreen deps={d} today={T} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Empezar sesión' }));
+    await screen.findByRole('button', { name: 'Terminar sesión' });
+    const plan = (d.startStrength as ReturnType<typeof vi.fn>).mock.calls[0][1] as SessionPlan;
+    return plan;
+  }
+
+  it('sin sesión: propuesta del jueves, provisional', async () => {
+    render(<EntrenoScreen deps={deps(base())} today={T} />);
+    expect(await screen.findByText('Sesión de fuerza · jue 10 dic')).toBeInTheDocument();
+    expect(screen.getByText('Provisional')).toBeInTheDocument();
+  });
+
+  it('Empezar congela la sesión de hoy y abre el registro; reabrir la reanuda', async () => {
+    const d = deps(base());
+    const plan = await start(d);
+    expect(d.startStrength).toHaveBeenCalledWith(T, expect.objectContaining({ day: T }));
+    const first = plan.ejercicios[0].nombre;
+    await userEvent.click(screen.getByRole('button', { name: `Marcar serie 1 de ${first}` }));
+    cleanup();
+    const again = deps(base({ strength: [{ id: 's1', day: T, status: 'en_curso', plan, sets: [] }] }));
+    render(<EntrenoScreen deps={again} today={T} />);
+    expect(await screen.findByText('En curso')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Empezar sesión' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Reanudar sesión' }));
+    expect(screen.getByRole('button', { name: `Marcar serie 1 de ${first}` })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('Terminar guarda solo las series marcadas y la tarjeta queda Hecha', async () => {
+    const d = deps(base());
+    const plan = await start(d);
+    const e = plan.ejercicios[0];
+    await userEvent.type(screen.getByLabelText(`${e.nombre} · serie 1 · reps`), '8');
+    await userEvent.click(screen.getByRole('button', { name: `Marcar serie 1 de ${e.nombre}` }));
+    const done = { id: 's1', day: T, status: 'hecha' as const, plan, sets: [{ exercise: e.id, setIdx: 0, kg: e.kg, reps: 8 }] };
+    (d.load as ReturnType<typeof vi.fn>).mockResolvedValue({ today: T, weekStart: '2026-12-07', pending: [], confirmed: [], strength: [done], acts: [], sleepByDay: {}, workEnd: '18:00' });
+    await userEvent.click(screen.getByRole('button', { name: 'Terminar sesión' }));
+    expect(d.finishStrength).toHaveBeenCalledWith('s1', plan, [{ exercise: e.id, setIdx: 0, kg: e.kg, reps: 8 }]);
+    expect(await screen.findByText('Hecha')).toBeInTheDocument();
+    expect(localStorage.getItem('habitos.fuerza.borrador')).toBeNull();
+  });
+
+  it('si falla al guardar, avisa, conserva el borrador y deja reintentar', async () => {
+    const d = deps(base());
+    (d.finishStrength as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('sin red'));
+    await start(d);
+    await userEvent.click(screen.getByRole('button', { name: 'Terminar sesión' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo guardar. Vuelve a intentarlo.');
+    expect(localStorage.getItem('habitos.fuerza.borrador')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Terminar sesión' })).toBeEnabled();
+  });
+
+  it('Descartar borra la sesión y el borrador', async () => {
+    const d = deps(base());
+    await start(d);
+    const spy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar sesión' }));
+    spy.mockRestore();
+    expect(d.discardStrength).toHaveBeenCalledWith('s1');
+    expect(localStorage.getItem('habitos.fuerza.borrador')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Empezar sesión' })).toBeInTheDocument();
+  });
+
+  it('una sesión hecha esta semana suma en las barras y no deja empezar otra', async () => {
+    const plan = buildSession({ day: T, weekVolume: [], last48: [], history: [], sleepMin: null, longDay: null });
+    const ht = plan.ejercicios.find(e => e.id === 'hip_thrust')!;
+    expect(ht).toBeDefined();
+    const s = { id: 'h', day: T, status: 'hecha' as const, plan, sets: [0, 1, 2].map(i => ({ exercise: 'hip_thrust', setIdx: i, kg: 80, reps: 8 })) };
+    render(<EntrenoScreen deps={deps(base({ strength: [s] }))} today={T} />);
+    const bars = await screen.findByRole('list', { name: 'Series efectivas esta semana' });
+    expect(within(bars).getAllByRole('listitem')[1]).toHaveTextContent(/Glúteo.*3/);
+    expect(screen.getByText('Hecha')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Empezar sesión' })).toBeNull();
   });
 });

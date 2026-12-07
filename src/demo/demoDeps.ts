@@ -12,7 +12,7 @@ import { USER_TEMPLATE } from './template';
 import type { HoySource } from '../hoy/HoyContainer';
 import { weekStartOf } from '../data/hoyRepo';
 import type { EntrenoDeps } from '../entreno/EntrenoScreen';
-import type { WodExerciseRow, WodView } from '../data/entrenoRepo';
+import type { StrengthSessionView, WodExerciseRow, WodView } from '../data/entrenoRepo';
 import { weekdayOf } from '@domain/week.ts';
 
 /** Datos en memoria para ver la app sin Supabase (modo demostración). */
@@ -148,6 +148,7 @@ export const demoAjustesDeps: AjustesDeps = {
 // ── Entreno (demo): un WOD por revisar y dos confirmados, relativos a hoy ──
 
 let demoWods: WodView[] | null = null;
+let demoStrength: StrengthSessionView[] = [];
 const dx = (id: string, o: Partial<WodExerciseRow>): WodExerciseRow => ({
   id, blockIdx: 0, blockType: 'fuerza', blockFormat: '', ord: 0, name: '', pattern: 'otro', groups: [], sets: null, reps: null, load: null, ...o,
 });
@@ -177,7 +178,8 @@ export const demoEntrenoDeps: EntrenoDeps = {
     const ws = shiftDay(today, 1 - weekdayOf(today));
     const from = shiftDay(ws, -1), to = shiftDay(ws, 6);
     const sorted = [...demoWods].sort((a, b) => a.day.localeCompare(b.day));
-    return { today, weekStart: ws, pending: sorted.filter(w => w.status === 'pendiente'), confirmed: sorted.filter(w => w.status === 'confirmado' && w.day >= from && w.day <= to) };
+    return { today, weekStart: ws, pending: sorted.filter(w => w.status === 'pendiente'), confirmed: sorted.filter(w => w.status === 'confirmado' && w.day >= from && w.day <= to),
+      strength: [...demoStrength].sort((a, b) => b.day.localeCompare(a.day)), acts: [], sleepByDay: {}, workEnd: '18:00' };
   },
   async confirm(i) {
     const exercises = i.exercises.map((e, k) => ({ ...e, id: `${i.wodId}-${k}` }));
@@ -185,4 +187,13 @@ export const demoEntrenoDeps: EntrenoDeps = {
     demoWods = (demoWods ?? []).map(w => (w.id === i.wodId ? { ...w, day: i.day, status: 'confirmado' as const, exercises, sets } : w));
   },
   async remove(id) { demoWods = (demoWods ?? []).filter(w => w.id !== id); },
+  async startStrength(day, plan) {
+    const id = `fz-${day}`;
+    demoStrength = [...demoStrength.filter(s => s.day !== day), { id, day, status: 'en_curso', plan, sets: [] }];
+    return id;
+  },
+  async finishStrength(id, plan, sets) {
+    demoStrength = demoStrength.map(s => (s.id === id ? { ...s, status: 'hecha' as const, plan, sets } : s));
+  },
+  async discardStrength(id) { demoStrength = demoStrength.filter(s => s.id !== id); },
 };
