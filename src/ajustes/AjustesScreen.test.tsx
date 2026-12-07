@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AjustesScreen, type AjustesDeps, DEFAULT_SETTINGS, type Settings } from './AjustesScreen';
 import { SettingsGate } from './Onboarding';
@@ -64,9 +64,9 @@ test('cambiar la hora de despertar se guarda', async () => {
   const save = vi.fn(async () => {});
   renderAjustes({ saveSettings: save });
   const wake = await screen.findByLabelText('Me levanto');
-  await userEvent.clear(wake);
-  await userEvent.type(wake, '06:45');
-  await userEvent.tab();
+  // Un campo de hora se escribe de una vez (como el selector del iPhone); teclear carácter a carácter era inestable en CI.
+  fireEvent.change(wake, { target: { value: '06:45' } });
+  fireEvent.blur(wake);
   expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ wake_time: '06:45' }));
 });
 
