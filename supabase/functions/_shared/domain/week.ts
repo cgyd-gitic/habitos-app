@@ -104,6 +104,10 @@ export function composeWeekActs(
   return applyBlocks(base, bd);
 }
 
+/** Actividades guardadas de una semana, o null si hay que usar la plantilla (sin plan, o plan de solo días especiales). */
+export const savedActs = <T>(plan: { specials_only?: boolean | null } | null | undefined, acts: T[]): T[] | null =>
+  plan && !plan.specials_only ? acts : null;
+
 /** Bloques que pertenecen a la semana: los que EMPIEZAN en ella (con todos sus días, aunque sigan en la siguiente). */
 export function ownBlocksOf(blocks: Activity[], weekStart: string): Activity[] {
   const weekEnd = shiftDay(weekStart, 6);

@@ -21,6 +21,8 @@ export interface SemanaDeps {
   loadTemplate(): Promise<Record<number, Activity[]>>;
   saveWeek(weekStart: string, acts: Activity[], ctx: Record<string, ContextKind>): Promise<WeekPlanRow>;
   generateWeek(weekStart: string): Promise<{ count: number }>;
+  /** Semanas lejanas: guarda solo cirugías, congresos, festivos y vacaciones. */
+  saveSpecialDays(weekStart: string, blocks: Activity[], ctx: Record<string, ContextKind>): Promise<WeekPlanRow>;
   loadMeTime?(weekStart: string): Promise<MeTime[]>;
   saveMeTime?(weekStart: string, items: MeTime[]): Promise<void>;
   /** Repaso de la semana anterior a la que se planifica. */

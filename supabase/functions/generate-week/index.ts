@@ -2,7 +2,7 @@
 import { admin, cors, json } from '../_shared/admin.ts';
 import { userFromRequest } from '../_shared/auth.ts';
 import type { Activity, ActivityKind, ContextKind } from '../_shared/domain/activities.ts';
-import { composeWeekActs, expandBlocks, shiftDay } from '../_shared/domain/week.ts';
+import { composeWeekActs, expandBlocks, savedActs, shiftDay } from '../_shared/domain/week.ts';
 import type { NotifKind } from '../_shared/domain/notifications.ts';
 import { deleteWindow, planWeek } from '../_shared/domain/planWeek.ts';
 import type { Supplement } from '../_shared/domain/supplements.ts';
@@ -44,8 +44,9 @@ Deno.serve(async (req) => {
   const contexts: Record<string, ContextKind> = Object.fromEntries(ctxRows.map(r => [String(r.day), r.kind as ContextKind]));
   const ownFor = async (ws: string) => {
     const plan = plans.find(p => p.week_start === ws);
-    if (!plan) return null;
-    return (await q(db.from('activity').select('*').eq('week_plan_id', plan.id))).map(fromRow).filter(a => a.kind !== 'cirugia' && a.kind !== 'congreso');
+    // Sin plan, o con solo días especiales: las actividades salen de la plantilla.
+    if (!savedActs(plan as { specials_only?: boolean } | undefined, [])) return null;
+    return (await q(db.from('activity').select('*').eq('week_plan_id', plan!.id))).map(fromRow).filter(a => a.kind !== 'cirugia' && a.kind !== 'congreso');
   };
   const acts = [
     ...composeWeekActs(weekStart, await ownFor(weekStart), template, blocks, contexts),

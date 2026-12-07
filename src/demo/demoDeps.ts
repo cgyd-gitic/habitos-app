@@ -17,7 +17,7 @@ import { weekdayOf } from '@domain/week.ts';
 
 /** Datos en memoria para ver la app sin Supabase (modo demostración). */
 const store = {
-  weeks: new Map<string, { acts: Activity[]; ctx: Record<string, ContextKind>; version: number }>(),
+  weeks: new Map<string, { acts: Activity[]; ctx: Record<string, ContextKind>; version: number; specialsOnly?: boolean }>(),
   meTime: new Map<string, MeTime[]>(),
 };
 
@@ -25,17 +25,26 @@ export const demoSemanaDeps: SemanaDeps = {
   async loadWeek(weekStart) {
     const w = store.weeks.get(weekStart);
     const allBlocks = [...store.weeks.values()].flatMap(x => x.acts.filter(a => a.kind === 'cirugia' || a.kind === 'congreso'));
+    const saved = w && !w.specialsOnly ? w : null;
     return {
-      plan: w ? { id: weekStart, week_start: weekStart, version: w.version } : null,
-      activities: w ? w.acts.filter(a => a.kind !== 'cirugia' && a.kind !== 'congreso') : [],
+      plan: saved ? { id: weekStart, week_start: weekStart, version: saved.version } : null,
+      activities: saved ? saved.acts.filter(a => a.kind !== 'cirugia' && a.kind !== 'congreso') : [],
       blocks: allBlocks,
       contexts: w?.ctx ?? {},
+      specialsOnly: Boolean(w?.specialsOnly),
     };
   },
   async loadTemplate() { return demoTemplate; },
   async saveWeek(weekStart, acts, ctx): Promise<WeekPlanRow> {
     const v = (store.weeks.get(weekStart)?.version ?? 0) + 1;
     store.weeks.set(weekStart, { acts, ctx, version: v });
+    return { id: weekStart, week_start: weekStart, version: v };
+  },
+  async saveSpecialDays(weekStart, blocks, ctx): Promise<WeekPlanRow> {
+    const prev = store.weeks.get(weekStart);
+    const v = (prev?.version ?? 0) + 1;
+    const keep = prev && !prev.specialsOnly ? prev.acts.filter(a => a.kind !== 'cirugia' && a.kind !== 'congreso') : [];
+    store.weeks.set(weekStart, { acts: [...keep, ...blocks], ctx, version: v, specialsOnly: prev ? prev.specialsOnly : true });
     return { id: weekStart, week_start: weekStart, version: v };
   },
   async generateWeek(weekStart) {

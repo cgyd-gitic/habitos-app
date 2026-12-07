@@ -1,4 +1,4 @@
-import { expandSurgery, expandCongress, buildWeek, classifyDay } from './week.ts';
+import { expandSurgery, expandCongress, buildWeek, classifyDay, savedActs } from './week.ts';
 import type { Activity, ActivityKind } from './activities.ts';
 
 let n = 0;
@@ -74,4 +74,13 @@ test('composeWeekActs: sin plan usa plantilla, aplica bloques y quita Trabajo en
 test('composeWeekActs: con plan usa sus actividades', () => {
   const own = [a('fuerza', { day: '2026-12-08', start: '19:00', end: '19:50' })];
   expect(composeWeekActs('2026-12-07', own, TEMPLATE, [], {}).map(x => x.kind)).toEqual(['fuerza']);
+});
+
+test('savedActs: un plan de solo días especiales no tiene actividades guardadas', () => {
+  const acts = [a('crossfit')];
+  expect(savedActs({ specials_only: true }, acts)).toBeNull();
+  expect(savedActs(null, acts)).toBeNull();
+  expect(savedActs(undefined, acts)).toBeNull();
+  expect(savedActs({ specials_only: false }, acts)).toBe(acts);
+  expect(savedActs({}, acts)).toBe(acts);
 });

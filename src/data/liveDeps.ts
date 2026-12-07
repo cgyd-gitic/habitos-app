@@ -5,7 +5,7 @@ import type { Activity } from '@domain/activities.ts';
 import type { Supplement } from '@domain/supplements.ts';
 import { supabaseDb, type DbPort, type Row } from './db';
 import { enqueue, flush, type QueuedOp } from './offlineQueue';
-import { loadWeek, saveWeek, loadTemplate, saveTemplate, generateWeek } from './weekRepo';
+import { loadWeek, saveWeek, saveSpecialDays, loadTemplate, saveTemplate, generateWeek } from './weekRepo';
 import { loadHoyRaw, acceptMove, addDrink, addSupplementTaken, weekActs, weekStartOf } from './hoyRepo';
 import { weeklyReview, type WeeklyReview } from '@domain/weeklyReview.ts';
 import { weightTrend } from '@domain/weightTrend.ts';
@@ -116,6 +116,7 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Pr
       loadWeek: ws => loadWeek(ws, db),
       loadTemplate: () => loadTemplate(db),
       saveWeek: (ws, acts, ctx) => saveWeek(ws, acts, ctx, db),
+      saveSpecialDays: (ws, blocks, ctx) => saveSpecialDays(ws, blocks, ctx, db),
       generateWeek: gen,
       ...meTimeRepo(db),
       ...reviewRepo(db),

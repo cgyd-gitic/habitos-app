@@ -21,6 +21,7 @@ function renderSemana(f: Fixture, over: Partial<SemanaDeps> = {}) {
     loadWeek: async () => ({ plan: null, activities: [], blocks: f.blocks, contexts: {} }),
     loadTemplate: async () => f.template,
     saveWeek: vi.fn().mockResolvedValue({ id: 'p', week_start: '2026-12-07', version: 1 }),
+    saveSpecialDays: vi.fn().mockResolvedValue({ id: 'p', week_start: '2026-12-14', version: 1 }),
     generateWeek: vi.fn().mockResolvedValue({ count: 0 }),
     ...over,
   };

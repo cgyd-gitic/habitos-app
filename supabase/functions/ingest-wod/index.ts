@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date());
   const from = new Date(Date.parse(`${today}T12:00:00Z`) - 13 * 86400000).toISOString().slice(0, 10);
   const [plans, tpl] = await Promise.all([
-    db.from('week_plan').select('id, week_start').eq('user_id', userId).gte('week_start', from).lte('week_start', today),
+    db.from('week_plan').select('id, week_start').eq('user_id', userId).eq('specials_only', false).gte('week_start', from).lte('week_start', today),
     db.from('week_template').select('weekday, activities').eq('user_id', userId),
   ]);
   const planIds = (plans.data ?? []).map(p => p.id);

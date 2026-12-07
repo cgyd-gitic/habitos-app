@@ -1,4 +1,4 @@
-import { saveWeek, loadWeek, type DbPort } from './weekRepo';
+import { saveWeek, loadWeek, saveSpecialDays, type DbPort } from './weekRepo';
 import type { Activity } from '@domain/activities.ts';
 
 function fakeDb(seed: Record<string, Record<string, unknown>[]> = {}) {
@@ -60,4 +60,34 @@ test('loadWeek conserva los días de un congreso propio que caen en la semana si
   });
   const w = await loadWeek('2026-12-07', db);
   expect(w.blocks.map(b => b.day).sort()).toEqual(['2026-12-10', '2026-12-14', '2026-12-15']);
+});
+
+test('loadWeek trata un plan specials_only como sin plan, pero conserva bloques y contextos', async () => {
+  const db = fakeDb({
+    week_plan: [{ id: 'plan-9', week_start: '2027-01-04', version: 1, specials_only: true }],
+    activity: [{ id: 's1', week_plan_id: 'plan-9', day: '2027-01-05', kind: 'cirugia', start_time: null, end_time: null, optional: false, block_id: 's1', details: { followUpDays: 6 } }],
+    day_context: [{ day: '2027-01-06', kind: 'festivo' }],
+  });
+  const w = await loadWeek('2027-01-04', db);
+  expect(w.plan).toBeNull();
+  expect(w.specialsOnly).toBe(true);
+  expect(w.activities).toEqual([]);
+  expect(w.blocks.map(b => b.id)).toEqual(['s1']);
+  expect(w.contexts).toEqual({ '2027-01-06': 'festivo' });
+});
+
+test('loadWeek marca specialsOnly=false en un plan normal y sin plan', async () => {
+  expect((await loadWeek('2026-12-07', fakeDb({ week_plan: [{ id: 'p', week_start: '2026-12-07', version: 1 }] }))).specialsOnly).toBe(false);
+  expect((await loadWeek('2026-12-07', fakeDb())).specialsOnly).toBe(false);
+});
+
+test('saveSpecialDays llama a save_special_days con bloques y contextos de la semana', async () => {
+  const db = fakeDb();
+  const surgery: Activity = { id: 'b1', day: '2027-01-05', kind: 'cirugia', optional: false, blockId: 'b1', details: { followUpDays: 6 } };
+  await saveSpecialDays('2027-01-04', [surgery], { '2027-01-06': 'festivo', '2027-01-11': 'vacaciones' }, db);
+  expect(db.calls.rpc).toEqual([{ fn: 'save_special_days', args: {
+    p_week_start: '2027-01-04',
+    p_blocks: [{ day: '2027-01-05', kind: 'cirugia', start_time: null, end_time: null, optional: false, block_id: 'b1', details: { followUpDays: 6 } }],
+    p_contexts: [{ day: '2027-01-06', kind: 'festivo' }],
+  } }]);
 });
