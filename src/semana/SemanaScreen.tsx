@@ -9,7 +9,7 @@ import type { LoadedWeek, WeekPlanRow } from '../data/weekRepo';
 import { DayRow } from './DayRow';
 import { ReviewCard } from './ReviewCard';
 import type { WeeklyReview } from '@domain/weeklyReview.ts';
-import { Tray, TRAY } from './Tray';
+import { Tray, TRAY, type TrayItem } from './Tray';
 import { PatternsCard, type PatternsSummary } from './PatternsCard';
 import { ActivitySheet, CongressSheet, MeTimeSheet, SimpleSheet, SurgerySheet } from './DetailSheet';
 import './semana.css';
@@ -38,6 +38,13 @@ export function defaultWeekStart(today = new Date()): string {
   return format(dow === 6 || dow === 0 ? addDays(monday, 7) : monday, 'yyyy-MM-dd');
 }
 
+const madridToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+/** Lo único que se puede apuntar en una semana lejana. */
+const SPECIAL_KINDS: TrayItem['kind'][] = ['festivo', 'vacaciones', 'cirugia', 'congreso'];
+const FAR_TRAY = TRAY.filter(t => SPECIAL_KINDS.includes(t.kind));
+const LEAVE_UNSAVED = 'Tienes cambios sin guardar en esta semana. ¿Salir sin guardar?';
+const MAX_WEEKS_AHEAD = 52;
+
 type Sheet =
   | { type: 'activity'; id: string }
   | { type: 'surgery'; blockId: string }
@@ -47,14 +54,25 @@ type Sheet =
   | { type: 'newMe'; day: string }
   | null;
 
-export function SemanaScreen({ weekStart = defaultWeekStart(), deps }: { weekStart?: string; deps: SemanaDeps }) {
+export function SemanaScreen({ weekStart: initialWeek, today = madridToday(), deps }: { weekStart?: string; today?: string; deps: SemanaDeps }) {
+  const thisMonday = format(startOfWeek(parseISO(today), { weekStartsOn: 1 }), 'yyyy-MM-dd');
+  const lastGenerable = defaultWeekStart(parseISO(today));
+  const [weekStart, setWeekStart] = useState(initialWeek ?? lastGenerable);
+  /** Semana generable: la actual, o la siguiente en fin de semana. Las demás son lejanas: solo días especiales. */
+  const generable = weekStart <= lastGenerable;
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => shiftDay(weekStart, i)), [weekStart]);
   const weekEnd = days[6];
   const [loaded, setLoaded] = useState(false);
-  const [items, setItems] = useState<Activity[]>([]);
-  const [blocks, setBlocks] = useState<Activity[]>([]);
-  const [contexts, setContexts] = useState<Record<string, ContextKind>>({});
-  const [meTime, setMeTime] = useState<MeTime[]>([]);
+  const [items, setItemsRaw] = useState<Activity[]>([]);
+  const [blocks, setBlocksRaw] = useState<Activity[]>([]);
+  const [contexts, setContextsRaw] = useState<Record<string, ContextKind>>({});
+  const [meTime, setMeTimeRaw] = useState<MeTime[]>([]);
+  const [dirty, setDirty] = useState(false);
+  // Cualquier edición marca la semana con cambios sin guardar.
+  const setItems: typeof setItemsRaw = v => { setDirty(true); setItemsRaw(v); };
+  const setBlocks: typeof setBlocksRaw = v => { setDirty(true); setBlocksRaw(v); };
+  const setContexts: typeof setContextsRaw = v => { setDirty(true); setContextsRaw(v); };
+  const setMeTime: typeof setMeTimeRaw = v => { setDirty(true); setMeTimeRaw(v); };
   const [selected, setSelected] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [status, setStatus] = useState('');
@@ -64,20 +82,24 @@ export function SemanaScreen({ weekStart = defaultWeekStart(), deps }: { weekSta
 
   useEffect(() => {
     let alive = true;
+    setReview(null); setPatterns(null);
+    if (!generable) return;
     deps.loadReview?.(shiftDay(weekStart, -7)).then(r => { if (alive) setReview(r); }).catch(() => undefined);
     deps.loadPatterns?.(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })).then(p => { if (alive) setPatterns(p); }).catch(() => undefined);
     return () => { alive = false; };
-  }, [weekStart, deps]);
+  }, [weekStart, generable, deps]);
 
   useEffect(() => {
     let alive = true;
+    setLoaded(false); setStatus(''); setSelected(null); setSheet(null);
     (async () => {
       const [w, tpl, me] = await Promise.all([deps.loadWeek(weekStart), deps.loadTemplate(), deps.loadMeTime?.(weekStart) ?? []]);
       if (!alive) return;
-      setItems(w.plan ? w.activities : buildWeek(weekStart, tpl, [], {}).map(a => ({ ...a, id: newId() })));
-      setBlocks(w.blocks);
-      setContexts(w.contexts);
-      setMeTime(me);
+      setItemsRaw(w.plan ? w.activities : buildWeek(weekStart, tpl, [], {}).map(a => ({ ...a, id: newId() })));
+      setBlocksRaw(w.blocks);
+      setContextsRaw(w.contexts);
+      setMeTimeRaw(me);
+      setDirty(false);
       setLoaded(true);
     })();
     return () => { alive = false; };
@@ -123,12 +145,29 @@ export function SemanaScreen({ weekStart = defaultWeekStart(), deps }: { weekSta
 
   const ownBlocks = () => ownBlocksOf(blocks, weekStart);
 
+  const go = (delta: number) => {
+    if (dirty && !window.confirm(LEAVE_UNSAVED)) return;
+    setWeekStart(w => shiftDay(w, 7 * delta));
+  };
+
+  const saveSpecial = async () => {
+    setBusy(true); setStatus('');
+    try {
+      await deps.saveSpecialDays(weekStart, ownBlocks(), contexts);
+      setDirty(false);
+      setStatus('Días especiales guardados');
+    } catch (e) {
+      setStatus(`No se pudo guardar: ${(e as Error).message}`);
+    } finally { setBusy(false); }
+  };
+
   const generate = async () => {
     setBusy(true); setStatus('');
     try {
       await deps.saveWeek(weekStart, [...items, ...ownBlocks()], contexts);
       await deps.saveMeTime?.(weekStart, meTime);
       const { count } = await deps.generateWeek(weekStart);
+      setDirty(false);
       setStatus(`Semana lista · ${count} avisos programados`);
     } catch (e) {
       setStatus(`No se pudo generar: ${(e as Error).message}`);
@@ -170,8 +209,13 @@ export function SemanaScreen({ weekStart = defaultWeekStart(), deps }: { weekSta
 
   return (
     <main className="screen">
-      <div className="eyebrow">Planifica {range}</div>
+      <div className="week-nav">
+        <button type="button" className="week-arrow" aria-label="Semana anterior" disabled={weekStart <= thisMonday} onClick={() => go(-1)}>‹</button>
+        <div className="eyebrow">Planifica {range}</div>
+        <button type="button" className="week-arrow" aria-label="Semana siguiente" disabled={weekStart >= shiftDay(thisMonday, 7 * MAX_WEEKS_AHEAD)} onClick={() => go(1)}>›</button>
+      </div>
       <h1 className="title">Tu semana.</h1>
+      {!generable && <p className="t muted far-note">Solo días especiales. El sábado anterior la generas con tu plantilla de ese momento.</p>}
       {review && <ReviewCard r={review} />}
       {patterns && <PatternsCard p={patterns} />}
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
@@ -179,14 +223,16 @@ export function SemanaScreen({ weekStart = defaultWeekStart(), deps }: { weekSta
           {days.map((d, i) => (
             <DayRow key={d} day={d} index={i}
               acts={display.filter(a => a.day === d).sort((x, y) => (x.start ?? '99').localeCompare(y.start ?? '99'))}
-              ctx={contexts[d]} meTime={meTime.filter(m => m.day === d)}
+              ctx={contexts[d]} meTime={generable ? meTime.filter(m => m.day === d) : []} readOnly={!generable}
               placing={selected !== null} onPlace={() => selected && place(selected, d)}
               onInfo={onInfo} onInfoCtx={() => setSheet({ type: 'ctx', day: d })} onInfoMe={id => setSheet({ type: 'me', id })} />
           ))}
         </div>
-        <button type="button" className="btn" onClick={generate} disabled={!loaded || busy}>{busy ? 'Generando…' : 'Generar semana →'}</button>
+        {generable
+          ? <button type="button" className="btn" onClick={generate} disabled={!loaded || busy}>{busy ? 'Generando…' : 'Generar semana →'}</button>
+          : <button type="button" className="btn" onClick={saveSpecial} disabled={!loaded || busy}>{busy ? 'Guardando…' : 'Guardar días especiales'}</button>}
         {status && <p className="status-ok" role="status">{status}</p>}
-        <Tray selected={selected} onSelect={setSelected} />
+        <Tray selected={selected} onSelect={setSelected} items={generable ? TRAY : FAR_TRAY} />
       </DndContext>
       {sheetEl}
     </main>

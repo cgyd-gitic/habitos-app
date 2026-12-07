@@ -19,9 +19,12 @@ export function chipLabel(a: Activity): string {
 const tone = (a: Activity): '' | 'g' | 'k' | 'f' =>
   a.kind === 'cirugia' ? 'k' : a.kind === 'piscina' ? 'f' : isTraining(a.kind) ? '' : 'g';
 
-export function DayRow({ day, index, acts, ctx, meTime, placing, onPlace, onInfo, onInfoCtx, onInfoMe }: {
+const isBlock = (a: Activity) => a.kind === 'cirugia' || a.kind === 'congreso';
+
+/** readOnly (semana lejana): las actividades de la plantilla se ven atenuadas y no se abren; los días especiales sí. */
+export function DayRow({ day, index, acts, ctx, meTime, placing, onPlace, onInfo, onInfoCtx, onInfoMe, readOnly = false }: {
   day: string; index: number; acts: Activity[]; ctx?: ContextKind; meTime: { id: string; start: string; label: string }[];
-  placing: boolean; onPlace: () => void; onInfo: (a: Activity) => void; onInfoCtx: () => void; onInfoMe: (id: string) => void;
+  placing: boolean; onPlace: () => void; onInfo: (a: Activity) => void; onInfoCtx: () => void; onInfoMe: (id: string) => void; readOnly?: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: day });
   return (
@@ -30,7 +33,10 @@ export function DayRow({ day, index, acts, ctx, meTime, placing, onPlace, onInfo
       <b>{DAY_LETTER[index]}<small>{format(parseISO(day), 'd')}</small></b>
       <div className="chips">
         {ctx && <TagChip label={CONTEXT_LABELS[ctx]} tone="f" onInfo={onInfoCtx} />}
-        {acts.map(a => <TagChip key={a.id} label={chipLabel(a)} tone={tone(a)} optional={a.optional} onInfo={() => onInfo(a)} />)}
+        {acts.map(a => {
+          const locked = readOnly && !isBlock(a);
+          return <TagChip key={a.id} label={chipLabel(a)} tone={tone(a)} optional={a.optional} muted={locked} onInfo={locked ? undefined : () => onInfo(a)} />;
+        })}
         {meTime.map(m => <TagChip key={m.id} label={m.label || 'Tiempo para ti'} onInfo={() => onInfoMe(m.id)} />)}
       </div>
     </div>

@@ -16,7 +16,7 @@ const EMPTY_WEEK: Fixture = { template: {}, blocks: [] };
 const TEMPLATE_WEEK: Fixture = { template: TEMPLATE, blocks: [] };
 const WEEK_WITH_SURGERY_WED: Fixture = { template: TEMPLATE, blocks: [a('cirugia', { day: '2026-12-09', blockId: 'b1', details: { followUpDays: 6 } })] };
 
-function renderSemana(f: Fixture, over: Partial<SemanaDeps> = {}) {
+function renderSemana(f: Fixture, over: Partial<SemanaDeps> = {}, props: { weekStart?: string; today?: string } = {}) {
   const deps: SemanaDeps = {
     loadWeek: async () => ({ plan: null, activities: [], blocks: f.blocks, contexts: {} }),
     loadTemplate: async () => f.template,
@@ -25,7 +25,7 @@ function renderSemana(f: Fixture, over: Partial<SemanaDeps> = {}) {
     generateWeek: vi.fn().mockResolvedValue({ count: 0 }),
     ...over,
   };
-  render(<SemanaScreen weekStart="2026-12-07" deps={deps} />);
+  render(<SemanaScreen weekStart={props.weekStart ?? '2026-12-07'} today={props.today ?? '2026-12-07'} deps={deps} />);
   return deps;
 }
 
@@ -120,4 +120,73 @@ test('«Lo que dicen tus datos» muestra los patrones con su solidez y en cuánt
 test('con pocos datos dice cuánto lleva aprendiendo', async () => {
   renderSemana(TEMPLATE_WEEK, { loadPatterns: async () => ({ daysWithData: 5, insights: [] }) });
   expect(await screen.findByText(/Llevo 5 días aprendiendo; con 14 empiezo a buscar patrones/)).toBeVisible();
+});
+
+// ── Semanas futuras ──────────────────────────────────────────────────────────
+const WED = { today: '2026-12-09' };
+
+test('la flecha › lleva a la semana siguiente, que es lejana en miércoles', async () => {
+  renderSemana(TEMPLATE_WEEK, {}, WED);
+  await screen.findByRole('button', { name: 'Generar semana →' });
+  await userEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }));
+  expect(await screen.findByRole('button', { name: 'Guardar días especiales' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Generar semana →' })).not.toBeInTheDocument();
+  expect(screen.getByText(/Planifica 14–20 dic/)).toBeInTheDocument();
+  const tray = ['Festivo', 'Vacaciones', 'Cirugía', 'Congreso'];
+  tray.forEach(l => expect(screen.getByRole('button', { name: l })).toBeInTheDocument());
+  ['CrossFit', 'Trabajo', 'Fuerza', 'Tiempo para ti'].forEach(l => expect(screen.queryByRole('button', { name: l })).not.toBeInTheDocument());
+  // La plantilla se ve, pero no se puede abrir.
+  expect(within(screen.getByTestId('day-2026-12-14')).getByText('CrossFit')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /^Detalles de/ })).not.toBeInTheDocument();
+});
+
+test('‹ está desactivada en la semana actual', async () => {
+  renderSemana(TEMPLATE_WEEK, {}, WED);
+  await screen.findByRole('button', { name: 'Generar semana →' });
+  expect(screen.getByRole('button', { name: 'Semana anterior' })).toBeDisabled();
+});
+
+test('en sábado la semana siguiente es generable', async () => {
+  renderSemana(TEMPLATE_WEEK, {}, { today: '2026-12-12', weekStart: '2026-12-14' });
+  expect(await screen.findByRole('button', { name: 'Generar semana →' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Semana anterior' })).toBeEnabled();
+});
+
+test('guardar días especiales llama a saveSpecialDays solo con bloques propios y contextos', async () => {
+  const deps = renderSemana(TEMPLATE_WEEK, {}, { ...WED, weekStart: '2026-12-14' });
+  await screen.findByRole('button', { name: 'Guardar días especiales' });
+  await keyboardDrag(screen.getByRole('button', { name: 'Vacaciones' }), screen.getByTestId('day-2026-12-15'));
+  await userEvent.click(screen.getByRole('button', { name: 'Guardar días especiales' }));
+  expect(deps.saveSpecialDays).toHaveBeenCalledWith('2026-12-14', [], { '2026-12-15': 'vacaciones' });
+  expect(deps.saveWeek).not.toHaveBeenCalled();
+  expect(deps.generateWeek).not.toHaveBeenCalled();
+  expect(await screen.findByText('Días especiales guardados')).toBeInTheDocument();
+});
+
+test('cambiar de semana con cambios sin guardar pide confirmación; cancelar se queda', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  renderSemana(TEMPLATE_WEEK, {}, WED);
+  await screen.findByRole('button', { name: 'Generar semana →' });
+  await keyboardDrag(screen.getByRole('button', { name: 'Festivo' }), screen.getByTestId('day-2026-12-08'));
+  await userEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }));
+  expect(confirm).toHaveBeenCalledWith('Tienes cambios sin guardar en esta semana. ¿Salir sin guardar?');
+  expect(screen.getByText(/Planifica 7–13 dic/)).toBeInTheDocument();
+  confirm.mockRestore();
+});
+
+test('sin cambios, cambiar de semana no pide confirmación', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  renderSemana(TEMPLATE_WEEK, {}, WED);
+  await screen.findByRole('button', { name: 'Generar semana →' });
+  await userEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }));
+  expect(confirm).not.toHaveBeenCalled();
+  expect(await screen.findByText(/Planifica 14–20 dic/)).toBeInTheDocument();
+  confirm.mockRestore();
+});
+
+test('una semana lejana con cirugía de la semana anterior no la guarda como propia', async () => {
+  const prevSurgery: Fixture = { template: TEMPLATE, blocks: [a('cirugia', { day: '2026-12-11', blockId: 'b9', details: { followUpDays: 6 } })] };
+  const deps = renderSemana(prevSurgery, {}, { ...WED, weekStart: '2026-12-14' });
+  await userEvent.click(await screen.findByRole('button', { name: 'Guardar días especiales' }));
+  expect(deps.saveSpecialDays).toHaveBeenCalledWith('2026-12-14', [], {});
 });

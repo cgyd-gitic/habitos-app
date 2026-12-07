@@ -70,6 +70,7 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
 ## Uso semanal
 
 - **Sábado:** planificar la semana (aviso a las 09:30). Cirugías, congresos y festivos se arrastran al día; ⓘ abre los detalles.
+- **Con antelación:** con ‹ › en **Semana** vas a semanas futuras (hasta un año) y apuntas vacaciones, festivos, cirugías y congresos con **Guardar días especiales**. El resto de esa semana sale de tu plantilla del momento; entre semana, la siguiente solo admite días especiales y pasa a poder generarse el sábado.
 - **Domingo:** batch cooking (aviso a las 10:00).
 - **Días de CrossFit o CF equipo:** aviso a las 09:15 para subir el WOD de esa mañana con el atajo «Hábitos · WOD».
 - **WOD:** comparte la captura con «Hábitos · WOD» (lunes, martes y miércoles tras entrenar; jueves por la mañana) y confírmalo en **Entreno**.

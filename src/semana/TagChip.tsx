@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 
-export function TagChip({ label, tone, optional, onInfo, children }: {
-  label: string; tone?: '' | 'g' | 'k' | 'f'; optional?: boolean; onInfo?: () => void; children?: ReactNode;
+export function TagChip({ label, tone, optional, muted, onInfo, children }: {
+  label: string; tone?: '' | 'g' | 'k' | 'f'; optional?: boolean; muted?: boolean; onInfo?: () => void; children?: ReactNode;
 }) {
   return (
-    <span className={`chip ${tone ?? ''} ${optional ? 'opt' : ''}`}>
+    <span className={`chip ${tone ?? ''} ${optional ? 'opt' : ''} ${muted ? 'muted-chip' : ''}`}>
       {label}
       {children}
       {onInfo && (
