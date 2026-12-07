@@ -1,0 +1,22 @@
+/* Rampa ordinal de un tono (familia del acento), validada con validate_palette.js --ordinal: sin FAIL. */
+:root { --lv1: #6fbfb1; --lv2: #45a596; --lv3: #238a7c; --lv4: #126e62; --lv5: #094d46; }
+
+.bm-figs { display: flex; justify-content: center; gap: 12px; }
+.bm-fig { margin: 0; flex: 1; max-width: 150px; text-align: center; }
+.bm-fig svg { width: 100%; height: auto; display: block; }
+.bm-fig figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.bm-outline { fill: #fff; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+.bm-r { stroke: #fff; stroke-width: 1; cursor: pointer; outline: none; }
+.bm-r:focus-visible { stroke: var(--ink); stroke-width: 2; }
+.lv0 { fill: #fff; stroke: var(--line); }
+.lv1 { fill: var(--lv1); } .lv2 { fill: var(--lv2); } .lv3 { fill: var(--lv3); } .lv4 { fill: var(--lv4); } .lv5 { fill: var(--lv5); }
+.bm-status { text-align: center; font-size: 13px; margin: 8px 0 4px; min-height: 18px; }
+.bm-legend { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; color: var(--muted); }
+.bm-legend i { width: 16px; height: 10px; border-radius: 2px; display: inline-block; }
+.bm-legend i.lv1 { background: var(--lv1); } .bm-legend i.lv2 { background: var(--lv2); } .bm-legend i.lv3 { background: var(--lv3); }
+.bm-legend i.lv4 { background: var(--lv4); } .bm-legend i.lv5 { background: var(--lv5); }
+.bm-table { margin-top: 8px; font-size: 12px; }
+.bm-table summary { color: var(--muted); cursor: pointer; }
+.bm-table table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+.bm-table th, .bm-table td { text-align: left; padding: 3px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+.bm-table td { text-align: right; font-variant-numeric: tabular-nums; }
