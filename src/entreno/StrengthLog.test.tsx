@@ -112,3 +112,10 @@ test('marcar una serie prepara el sonido dentro del toque (iPhone lo exige)', as
   expect(resume).toHaveBeenCalled();
   vi.unstubAllGlobals();
 });
+
+test('la nota de superserie va en su propia línea, fuera del título', () => {
+  setup();
+  const note = screen.getByText('Superserie con el siguiente');
+  expect(note.closest('.t')).toBeNull();
+  expect(screen.getByText('Curl con barra', { selector: '.t' })).toBeInTheDocument();
+});

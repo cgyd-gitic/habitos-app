@@ -63,7 +63,10 @@ export function StrengthLog({ draft, history, onChange, onFinish, onDiscard, onC
         return (
           <section key={`${e.hueco}-${e.slot}`} className="card" aria-label={e.nombre}>
             <div className="fz-head">
-              <div className="t">{e.nombre}{e.slot === 'biceps' && <span className="muted"> · superserie con el siguiente</span>}</div>
+              <div className="fz-title">
+                <div className="t">{e.nombre}</div>
+                {e.slot === 'biceps' && <div className="muted fz-sub">Superserie con el siguiente</div>}
+              </div>
               <button type="button" className="btn ghost sm fz-swap" aria-label={`Cambiar ${e.nombre}`} disabled={e.opciones.length < 2} onClick={() => swap(i)}>Cambiar</button>
             </div>
             <p className="muted fz-note">{e.series} × {e.reps[0]}–{e.reps[1]} · {e.descanso ? `${e.descanso} s de descanso` : 'sin descanso'}{e.lastre ? ' · prueba con lastre' : ''}</p>

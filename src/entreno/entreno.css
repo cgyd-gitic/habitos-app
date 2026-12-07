@@ -91,3 +91,6 @@ label.wr-set { grid-template-columns: auto 1fr; margin-top: 8px; color: var(--mu
 .fz-timer-end { background: var(--acc); color: #fff; animation: fz-pulse 0.6s ease-in-out 3; }
 @keyframes fz-pulse { 50% { transform: scale(1.03); } }
 @media (prefers-reduced-motion: reduce) { .fz-timer-end { animation: none; } }
+.fz-title { min-width: 0; }
+.fz-sub { font-size: 12px; margin-top: 2px; }
+.fz-head .fz-swap { flex-shrink: 0; }
