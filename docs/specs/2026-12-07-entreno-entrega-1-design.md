@@ -146,4 +146,4 @@ Las series efectivas por grupo de detalle (las mismas reglas de abajo, sin agrup
 - **Considera los WOD de la semana** (lunes, martes y jueves) antes de proponer la sesión **definitiva**: con los de lunes y martes se muestra una propuesta provisional; al confirmar el WOD del jueves se recalcula y queda la definitiva.
 - **Solo material de un box de CrossFit**: barra olímpica y discos, rack, mancuernas, kettlebells, barra de dominadas, anillas, cajón, bandas, GHD, remo/bici, balón medicinal y trineo si lo hay.
 - **Solo fuerza**: sin metcon ni finisher al final.
-- Prioriza pierna, glúteo y hombro/brazo; evita lo cargado fuerte en las 48 h previas; progresión según lo registrado; versión suave tras cirugía o sueño < 6 h (ver diseño general).
+- Prioriza pierna, glúteo y hombro/brazo; evita lo cargado fuerte en las 48 h previas; progresión según lo registrado; versión suave tras una jornada larga o sueño < 6 h.
