@@ -1,12 +1,22 @@
 import type { BlockType, Group, Pattern } from '@domain/wodParse.ts';
 import type { VolumeExercise } from '@domain/volume.ts';
-import { shiftDay, weekdayOf } from '@domain/week.ts';
+import { composeWeekActs, shiftDay, weekdayOf } from '@domain/week.ts';
+import type { Activity } from '@domain/activities.ts';
+import type { SessionPlan } from '@domain/strengthPlan.ts';
+import type { LoggedSet } from '@domain/strengthProgress.ts';
 import { supabaseDb, type DbPort, type Row } from './db';
+import { loadTemplate, loadWeek } from './weekRepo';
 
 export interface WodExerciseRow { id: string; blockIdx: number; blockType: BlockType; blockFormat: string; ord: number; name: string; pattern: Pattern; groups: Group[]; sets: number | null; reps: string | null; load: string | null }
 export interface SetRow { exerciseId: string; setIdx: number; kg: number | null; reps: number | null }
 export interface WodView { id: string; day: string; status: 'pendiente' | 'confirmado'; exercises: WodExerciseRow[]; sets: SetRow[] }
-export interface EntrenoData { today: string; weekStart: string; pending: WodView[]; confirmed: WodView[] }
+export interface StrengthSessionView { id: string; day: string; status: 'en_curso' | 'hecha'; plan: SessionPlan; sets: LoggedSet[] }
+export interface EntrenoData {
+  today: string; weekStart: string; pending: WodView[]; confirmed: WodView[];
+  /** Sesiones de fuerza de las últimas 12 semanas, de la más reciente a la más antigua. */
+  strength: StrengthSessionView[]; acts: Activity[]; sleepByDay: Record<string, number>; workEnd: string;
+}
+export const STRENGTH_HISTORY_DAYS = 84;
 export interface ConfirmInput { wodId: string; day: string; exercises: Omit<WodExerciseRow, 'id'>[]; sets: { ex: number; setIdx: number; kg: number | null; reps: number | null }[] }
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
@@ -22,10 +32,25 @@ const exFromRow = (r: Row): WodExerciseRow => ({
 export async function loadEntreno(today: string, db: DbPort = supabaseDb): Promise<EntrenoData> {
   const weekStart = shiftDay(today, 1 - weekdayOf(today));
   const from = shiftDay(weekStart, -1), to = shiftDay(weekStart, 6);
-  const [pend, conf] = await Promise.all([
+  const [pend, conf, sessions, health, settings, week, template] = await Promise.all([
     db.select('wod', { eq: { status: 'pendiente' } }),
     db.select('wod', { eq: { status: 'confirmado' }, gte: { day: from }, lte: { day: to } }),
+    db.select('strength_session', { gte: { day: shiftDay(today, -STRENGTH_HISTORY_DAYS) } }),
+    db.select('health_daily', { gte: { day: from }, lte: { day: to } }),
+    db.select('settings'),
+    loadWeek(weekStart, db), loadTemplate(db),
   ]);
+  const sessionIds = sessions.map(r => String(r.id));
+  const strengthSets = sessionIds.length ? await db.select('set_log', { in: { strength_session_id: sessionIds } }) : [];
+  const strength: StrengthSessionView[] = sessions.map(r => ({
+    id: String(r.id), day: String(r.day), status: r.status as StrengthSessionView['status'], plan: r.plan as SessionPlan,
+    sets: strengthSets.filter(x => x.strength_session_id === r.id)
+      .map(x => ({ exercise: String(x.exercise), setIdx: Number(x.set_idx), kg: num(x.kg), reps: num(x.reps) }))
+      .sort((a, b) => a.exercise.localeCompare(b.exercise) || a.setIdx - b.setIdx),
+  })).sort((a, b) => b.day.localeCompare(a.day));
+  const sleepByDay = Object.fromEntries(health.filter(h => h.sleep_min != null).map(h => [String(h.day), Number(h.sleep_min)]));
+  const workEnd = typeof settings[0]?.work_end === 'string' ? String(settings[0].work_end).slice(0, 5) : '18:00';
+  const acts = composeWeekActs(weekStart, week.plan ? week.activities : null, template, week.blocks, week.contexts);
   const keep = [...pend, ...conf];
   const ids = keep.map(w => String(w.id));
   const exRows = ids.length ? await db.select('wod_exercise', { in: { wod_id: ids } }) : [];
@@ -42,7 +67,7 @@ export async function loadEntreno(today: string, db: DbPort = supabaseDb): Promi
     return { id: String(w.id), day: String(w.day), status: w.status as WodView['status'], exercises, sets };
   }).sort((a, b) => a.day.localeCompare(b.day));
 
-  return { today, weekStart, pending: views.filter(v => v.status === 'pendiente'), confirmed: views.filter(v => v.status === 'confirmado') };
+  return { today, weekStart, pending: views.filter(v => v.status === 'pendiente'), confirmed: views.filter(v => v.status === 'confirmado'), strength, acts, sleepByDay, workEnd };
 }
 
 export async function confirmWod(input: ConfirmInput, db: DbPort = supabaseDb): Promise<void> {
@@ -62,4 +87,20 @@ export async function deleteWod(id: string, db: DbPort = supabaseDb): Promise<vo
 
 export function toVolume(wods: WodView[]): VolumeExercise[] {
   return wods.flatMap(w => w.exercises.map(e => ({ day: w.day, blockType: e.blockType, pattern: e.pattern, groups: e.groups, sets: e.sets })));
+}
+
+/** Congela la sesión de hoy (una por día; si ya había una en curso ese día, la reemplaza). */
+export async function startStrength(day: string, plan: SessionPlan, db: DbPort = supabaseDb): Promise<string> {
+  const row = await db.upsert('strength_session', { day, plan, status: 'en_curso' }, 'user_id,day');
+  return String(row.id);
+}
+
+export async function finishStrength(id: string, plan: SessionPlan, sets: LoggedSet[], db: DbPort = supabaseDb): Promise<void> {
+  await db.rpc('finish_strength_session', {
+    p_session: id, p_plan: plan, p_sets: sets.map(s => ({ exercise: s.exercise, set_idx: s.setIdx, kg: s.kg, reps: s.reps })),
+  });
+}
+
+export async function discardStrength(id: string, db: DbPort = supabaseDb): Promise<void> {
+  await db.remove('strength_session', { id });
 }

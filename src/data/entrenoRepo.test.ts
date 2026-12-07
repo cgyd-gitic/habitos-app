@@ -1,8 +1,8 @@
-import { loadEntreno, confirmWod, deleteWod, toVolume } from './entrenoRepo';
+import { loadEntreno, confirmWod, deleteWod, toVolume, startStrength, finishStrength, discardStrength } from './entrenoRepo';
 import type { DbPort, Filter, Row } from './db';
 
 function fakeDb(seed: Record<string, Row[]> = {}) {
-  const calls = { rpc: [] as { fn: string; args: Row }[], remove: [] as { table: string; match: Row }[], select: [] as { table: string; filter?: Filter }[] };
+  const calls = { rpc: [] as { fn: string; args: Row }[], remove: [] as { table: string; match: Row }[], select: [] as { table: string; filter?: Filter }[], upsert: [] as { table: string; row: Row; onConflict?: string }[] };
   const db: DbPort & { calls: typeof calls } = {
     calls,
     async select(table, filter) {
@@ -14,7 +14,7 @@ function fakeDb(seed: Record<string, Row[]> = {}) {
       for (const [k, v] of Object.entries(filter?.lte ?? {})) rows = rows.filter(r => String(r[k]) <= String(v));
       return rows;
     },
-    async upsert(_t, row) { return row; },
+    async upsert(table, row, onConflict) { calls.upsert.push({ table, row, onConflict }); return { id: 'new-id', ...row }; },
     async insert() {},
     async remove(table, match) { calls.remove.push({ table, match }); },
     async rpc(fn, args) { calls.rpc.push({ fn, args }); return {}; },
@@ -91,4 +91,41 @@ test('toVolume traduce ejercicios con el día de su WOD', () => {
     { id: 'e', blockIdx: 0, blockType: 'metcon', blockFormat: 'AMRAP', ord: 0, name: 'Thruster', pattern: 'empuje', groups: ['hombro', 'cuadriceps'], sets: 3, reps: null, load: null },
   ] }]);
   expect(v).toEqual([{ day: '2026-12-08', blockType: 'metcon', pattern: 'empuje', groups: ['hombro', 'cuadriceps'], sets: 3 }]);
+});
+
+const PLAN = { day: '2026-12-10', suave: null, cabecera: [], calentamiento: '', minutos: 48, ejercicios: [] };
+
+test('loadEntreno trae sesiones de fuerza de 12 semanas con sus series, sueño, work_end y actividades', async () => {
+  const db = fakeDb({
+    strength_session: [
+      { id: 's1', day: '2026-12-03', status: 'hecha', plan: PLAN },
+      { id: 's2', day: '2026-12-08', status: 'en_curso', plan: PLAN },
+      { id: 'old', day: '2026-09-01', status: 'hecha', plan: PLAN },
+    ],
+    set_log: [{ strength_session_id: 's1', exercise: 'hip_thrust', set_idx: 1, kg: 80, reps: 8 }, { strength_session_id: 's1', exercise: 'hip_thrust', set_idx: 0, kg: 80, reps: 8 }],
+    health_daily: [{ day: '2026-12-10', sleep_min: 340 }, { day: '2026-12-09', sleep_min: null }],
+    settings: [{ work_end: '19:00:00' }],
+    week_template: [{ weekday: 4, activities: [{ id: 't', day: '', kind: 'fuerza', optional: false, details: {} }] }],
+  });
+  const d = await loadEntreno('2026-12-10', db);
+  expect(db.calls.select.find(c => c.table === 'strength_session')?.filter).toMatchObject({ gte: { day: '2026-09-17' } });
+  expect(d.strength.map(s => s.id)).toEqual(['s2', 's1']);
+  expect(d.strength[1].sets).toEqual([{ exercise: 'hip_thrust', setIdx: 0, kg: 80, reps: 8 }, { exercise: 'hip_thrust', setIdx: 1, kg: 80, reps: 8 }]);
+  expect(d.sleepByDay).toEqual({ '2026-12-10': 340 });
+  expect(d.workEnd).toBe('19:00');
+  expect(d.acts.some(a => a.kind === 'fuerza' && a.day === '2026-12-10')).toBe(true);
+});
+
+test('loadEntreno sin ajustes usa work_end 18:00', async () => {
+  expect((await loadEntreno('2026-12-10', fakeDb())).workEnd).toBe('18:00');
+});
+
+test('startStrength, finishStrength y discardStrength', async () => {
+  const db = fakeDb();
+  expect(await startStrength('2026-12-10', PLAN, db)).toBe('new-id');
+  expect(db.calls.upsert).toEqual([{ table: 'strength_session', row: { day: '2026-12-10', plan: PLAN, status: 'en_curso' }, onConflict: 'user_id,day' }]);
+  await finishStrength('s1', PLAN, [{ exercise: 'hip_thrust', setIdx: 0, kg: 82.5, reps: 8 }], db);
+  expect(db.calls.rpc).toEqual([{ fn: 'finish_strength_session', args: { p_session: 's1', p_plan: PLAN, p_sets: [{ exercise: 'hip_thrust', set_idx: 0, kg: 82.5, reps: 8 }] } }]);
+  await discardStrength('s1', db);
+  expect(db.calls.remove).toEqual([{ table: 'strength_session', match: { id: 's1' } }]);
 });
