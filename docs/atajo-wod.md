@@ -10,7 +10,7 @@ Pasa el WOD de una captura de pantalla a la pestaña **Entreno**, sin pagar API:
 
 Necesitas tener la app de **Claude** instalada en el iPhone, con la sesión iniciada.
 
-1. En el Mac, genera y firma el atajo:
+1. Consigue el archivo firmado `Hábitos · WOD.shortcut`. Si ya lo tienes, salta al paso 2. Para generarlo tú, ejecuta esto **desde la carpeta del proyecto** (no desde tu carpeta personal), sustituyendo `<project-ref>` por la referencia de tu proyecto de Supabase, sin los signos `< >`:
    ```bash
    node tools/build-shortcut.mjs <project-ref> atajos
    plutil -convert binary1 -o atajos/wod.unsigned.shortcut atajos/Habitos-WOD.xml.plist
