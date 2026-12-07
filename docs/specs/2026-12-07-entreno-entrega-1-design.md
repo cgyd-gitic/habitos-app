@@ -1,5 +1,7 @@
 # Entreno · entrega 1: WODs, kg y volumen semanal
 
+**Estado:** aprobado por la persona el 2026-12-07.
+
 ## Intención
 
 La persona entrena CrossFit casi a diario y su objetivo es **ganar masa muscular**. Sus grupos prioritarios son **pierna, glúteo y hombro/brazo**. Hoy no sabe cuánto volumen hace realmente en esos grupos.
@@ -143,7 +145,8 @@ Las series efectivas por grupo de detalle (las mismas reglas de abajo, sin agrup
 
 ## Requisitos ya fijados para la entrega 2 (sesión de fuerza)
 
-- **Considera los WOD de la semana** (lunes, martes y jueves) antes de proponer la sesión **definitiva**: con los de lunes y martes se muestra una propuesta provisional; al confirmar el WOD del jueves se recalcula y queda la definitiva.
+- **Considera los WOD de la semana** antes de proponer la sesión **definitiva**: con los de lunes, martes y miércoles se muestra una propuesta provisional; el jueves por la mañana la persona sube el WOD del jueves y, al confirmarlo, se recalcula y queda la definitiva.
+- **Compartir en PDF** (más adelante; la sesión se hace con un compañero): un PDF de aspecto profesional con la sesión, el mapa corporal de los grupos trabajados en la semana y el porqué de cada elección.
 - **Solo material de un box de CrossFit**: barra olímpica y discos, rack, mancuernas, kettlebells, barra de dominadas, anillas, cajón, bandas, GHD, remo/bici, balón medicinal y trineo si lo hay.
 - **Solo fuerza**: sin metcon ni finisher al final.
 - Prioriza pierna, glúteo y hombro/brazo; evita lo cargado fuerte en las 48 h previas; progresión según lo registrado; versión suave tras una jornada larga o sueño < 6 h.
