@@ -97,3 +97,18 @@ test('al editar hay «Cancelar» y no «Descartar sesión»', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
   expect(onCancel).toHaveBeenCalled();
 });
+
+test('marcar una serie prepara el sonido dentro del toque (iPhone lo exige)', async () => {
+  const { resetAudioForTests } = await import('./restAlert');
+  const resume = vi.fn().mockResolvedValue(undefined);
+  class Ctx { currentTime = 0; state = 'suspended'; destination = {}; resume = resume;
+    createOscillator() { return { frequency: { value: 0 }, connect() { return this; }, start() {}, stop() {}, disconnect() {} }; }
+    createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() { return this; }, disconnect() {} }; }
+    createBuffer() { return {}; } createBufferSource() { return { buffer: null, connect() {}, start() {} }; } }
+  vi.stubGlobal('AudioContext', Ctx);
+  resetAudioForTests();
+  setup();
+  fireEvent.click(screen.getByRole('button', { name: 'Marcar serie 1 de Hip thrust con barra' }));
+  expect(resume).toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});

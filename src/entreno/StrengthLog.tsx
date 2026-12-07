@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { swapExercise, type PastStrength } from '@domain/strengthPlan.ts';
 import type { DraftSet, StrengthDraft } from './strengthDraft';
 import { RestTimer } from './RestTimer';
+import { primeAudio } from './restAlert';
 
 const toNum = (s: string) => { const t = s.trim().replace(',', '.'); if (!t) return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : null; };
 const fmt = (n: number | null) => (n === null ? '' : String(n).replace('.', ','));
@@ -27,6 +28,7 @@ export function StrengthLog({ draft, history, onChange, onFinish, onDiscard, onC
   }
 
   function toggle(s: DraftSet, descanso: number) {
+    if (!s.done && descanso > 0) primeAudio();
     update(s, { done: !s.done });
     if (!s.done && descanso > 0) setRest({ seconds: descanso, key: Date.now() });
   }

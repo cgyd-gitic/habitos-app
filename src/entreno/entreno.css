@@ -88,3 +88,6 @@ label.wr-set { grid-template-columns: auto 1fr; margin-top: 8px; color: var(--mu
   background: var(--ink); color: var(--on-dark); padding: 10px 14px; border-radius: 14px; z-index: 20; font-variant-numeric: tabular-nums; }
 .fz-timer b { font-size: 22px; flex: 1; }
 .fz-timer .btn { width: auto; padding: 6px 12px; }
+.fz-timer-end { background: var(--acc); color: #fff; animation: fz-pulse 0.6s ease-in-out 3; }
+@keyframes fz-pulse { 50% { transform: scale(1.03); } }
+@media (prefers-reduced-motion: reduce) { .fz-timer-end { animation: none; } }
