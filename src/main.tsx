@@ -11,6 +11,7 @@ import { startAutoFlush } from './data/offlineQueue';
 import { liveDeps } from './data/liveDeps';
 import { syncPush } from './push/subscribe';
 import { useEffect } from 'react';
+import { installNoZoom } from './app/noZoom';
 import { demoSemanaDeps, demoHoySource, demoAjustesDeps } from './demo/demoDeps';
 
 /** Dentro de la sesión: re-sincroniza la suscripción push al abrir la app. */
@@ -18,6 +19,8 @@ function PushSync() {
   useEffect(() => { syncPush().catch(() => undefined); }, []);
   return null;
 }
+
+installNoZoom(document);
 
 const root = createRoot(document.getElementById('root')!);
 
