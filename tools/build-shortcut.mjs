@@ -118,6 +118,36 @@ const salud = shortcut('Hábitos · Salud', [
 ]);
 // Entrenos: «Buscar muestras de salud» no ofrece el tipo Entrenamientos en iOS; se dejan para otra vía.
 
+// ---------- WOD (prueba): captura → texto (Apple) → Preguntar a Claude (app del iPhone, sin API) → mostrar ----------
+const CLAUDE_ACTION = 'com.anthropic.claude.ClaudeAppIntentsExtension';
+const askClaude = (uuid, message) => action(CLAUDE_ACTION, {
+  AppIntentDescriptor: { AppIntentIdentifier: 'ClaudeAppIntentsExtension', BundleIdentifier: 'com.anthropic.claude', Name: 'Claude', TeamIdentifier: 'Q6L2SF6YDW' },
+  UUID: uuid, message,
+});
+export const WOD_PROMPT = `Eres un parser de entrenamientos de CrossFit. Abajo está el texto de una captura de un WOD (puede venir desordenado por el OCR).
+Devuelve SOLO un JSON válido, sin explicaciones ni bloque de código, con esta forma:
+{"fecha":"AAAA-MM-DD o null","bloques":[{"tipo":"fuerza|metcon|gimnasticos|accesorio|otro","formato":"p. ej. 5x5, EMOM 12, AMRAP 15, For time","ejercicios":[{"nombre":"nombre estándar en inglés","patron":"sentadilla|bisagra|empuje|tiron|olimpico|core|cardio|otro","grupos":["cuadriceps|gluteo|isquios|gemelo|pecho|espalda|hombro|biceps|triceps|core"],"series":número o null,"reps":"texto o null","carga":"texto o null"}]}]}
+No inventes ejercicios que no aparezcan. Texto del WOD:
+`;
+function wodTest() {
+  const ocr = U(), ask = U();
+  return {
+    WFWorkflowClientVersion: '2607.0.2', WFWorkflowMinimumClientVersion: 900, WFWorkflowMinimumClientVersionString: '900',
+    WFWorkflowIcon: { WFWorkflowIconStartColor: 4282601983, WFWorkflowIconGlyphNumber: 59446 },
+    WFWorkflowImportQuestions: [],
+    WFWorkflowInputContentItemClasses: ['WFImageContentItem'], WFWorkflowOutputContentItemClasses: [],
+    WFWorkflowTypes: ['ActionExtension'], WFQuickActionSurfaces: [],
+    WFWorkflowHasShortcutInputVariables: true, WFWorkflowHasOutputFallback: false,
+    WFWorkflowActions: [
+      action('is.workflow.actions.comment', { WFCommentActionText: 'Prueba: comparte una captura de un WOD con este atajo. Claude (tu cuenta, sin API) devuelve los ejercicios.' }),
+      action('is.workflow.actions.extracttextfromimage', { UUID: ocr, WFImage: { Value: { Type: 'ExtensionInput' }, WFSerializationType: 'WFTextTokenAttachment' } }),
+      askClaude(ask, tokens([WOD_PROMPT, out(ocr, 'Text from Image')])),
+      action('is.workflow.actions.showresult', { Text: tokens([out(ask, 'Claude')]) }),
+    ],
+  };
+}
+
 mkdirSync(outDir, { recursive: true });
+writeFileSync(`${outDir}/Habitos-WOD-prueba.xml.plist`, doc(wodTest()));
 writeFileSync(`${outDir}/Habitos-Salud.xml.plist`, doc(salud));
 console.log('ok', outDir);
