@@ -12,6 +12,7 @@ Esta entrega convierte el WOD del box (una captura de Cross Hero) en datos estru
 - Revisar y corregir lo que haya entendido Claude: fecha, ejercicios y grupos.
 - Apuntar los **kg reales por serie** en los bloques de fuerza y complementarios, y **un peso** en el metcon.
 - Ver las **series efectivas de la semana** por grupo prioritario frente al objetivo de 10–20, y la carga de las últimas 48 h.
+- Ver en un **mapa corporal (delante y detrás)** qué grupos musculares se han trabajado más en la semana.
 
 ## No objetivos (entrega 2 o posteriores)
 
@@ -82,6 +83,8 @@ Se elige el 1 por robustez y coherencia con lo existente. La persona lo aprobó 
 - Confirmar (o reconfirmar tras Editar) se hace en una única llamada RPC transaccional, `confirm_wod(wod_id, day, exercises jsonb, sets jsonb)`. Comprueba que el WOD es del usuario, reemplaza sus ejercicios y series, y pone `status='confirmado'` y `confirmed_at`. Los `sets` referencian a cada ejercicio por su posición en `exercises`.
 - `wod_ingest_log`: `id`, `user_id`, `raw text`, `error text`, `created_at`; RLS lectura del dueño.
 
+Las series efectivas por grupo de detalle (las mismas reglas de abajo, sin agrupar) alimentan el mapa corporal.
+
 ### Volumen (dominio puro, `supabase/functions/_shared/domain/volume.ts`)
 
 - Grupos de detalle: cuadriceps, gluteo, isquios, gemelo, pecho, espalda, hombro, biceps, triceps, core.
@@ -101,8 +104,12 @@ Se elige el 1 por robustez y coherencia con lo existente. La persona lo aprobó 
 
 1. «WOD por revisar», si hay.
 2. **Volumen de esta semana**: tres barras horizontales (pierna, glúteo, hombro/brazo) con la franja de 10–20 y el valor numérico. Las reglas de dataviz del proyecto aplican: una sola escala, etiquetas con color de texto y tooltip con el desglose por WOD.
-3. **Últimas 48 h**: los tres grupos con sus series. Sin juicio; la entrega 2 lo usará.
-4. Lista de WOD confirmados de la semana (fecha y bloques); al tocar uno se ve en solo lectura.
+3. **Mapa corporal de la semana**: figura humana de línea, **vista frontal y dorsal** lado a lado (estilo de ilustración anatómica sencilla: contorno negro, músculos delimitados). Cada región se rellena con una rampa secuencial de un solo tono (más oscuro = más series efectivas en la semana); las regiones sin trabajo quedan en blanco. Regiones y grupos:
+   - delante: hombro (deltoides anterior), pecho, bíceps, core (abdominales y oblicuos), cuádriceps;
+   - detrás: hombro (deltoides posterior), espalda (trapecio, dorsal), tríceps, glúteo, isquios, gemelo.
+   Tocar una región muestra el grupo y sus series. Leyenda de la rampa y, debajo, la misma información en tabla (accesible). **La ilustración es propia (SVG dibujado para la app)**; la imagen de referencia que aportó la persona es un vector de banco de imágenes y no se reutiliza.
+4. **Últimas 48 h**: los tres grupos con sus series. Sin juicio; la entrega 2 lo usará.
+5. Lista de WOD confirmados de la semana (fecha y bloques); al tocar uno se ve en solo lectura.
 
 ### Atajo «Hábitos · WOD»
 
@@ -133,3 +140,10 @@ Se elige el 1 por robustez y coherencia con lo existente. La persona lo aprobó 
 - Estructura de componentes y estilos, siguiendo los existentes (`card`, `t`, `chip`, `btn`).
 - Mensajes de error concretos.
 - Pruebas: parser de la respuesta (con bloque de código, texto alrededor, JSON roto, campos fuera de lista), fecha por defecto, conteo de volumen, la RPC con pgTAP y la pantalla.
+
+## Requisitos ya fijados para la entrega 2 (sesión de fuerza)
+
+- **Considera los WOD de la semana** (lunes, martes y jueves) antes de proponer la sesión **definitiva**: con los de lunes y martes se muestra una propuesta provisional; al confirmar el WOD del jueves se recalcula y queda la definitiva.
+- **Solo material de un box de CrossFit**: barra olímpica y discos, rack, mancuernas, kettlebells, barra de dominadas, anillas, cajón, bandas, GHD, remo/bici, balón medicinal y trineo si lo hay.
+- **Solo fuerza**: sin metcon ni finisher al final.
+- Prioriza pierna, glúteo y hombro/brazo; evita lo cargado fuerte en las 48 h previas; progresión según lo registrado; versión suave tras cirugía o sueño < 6 h (ver diseño general).
