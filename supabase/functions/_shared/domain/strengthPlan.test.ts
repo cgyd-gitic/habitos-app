@@ -43,3 +43,142 @@ describe('sessionToVolume', () => {
     expect(sessionToVolume(TUE, plan, sets)).toEqual([{ day: TUE, blockType: 'fuerza', pattern: 'bisagra', groups: ['gluteo'], sets: 3 }]);
   });
 });
+
+// ---- Task 4: reglas ----
+import { buildSession, estimateMinutes, swapExercise, trimToTime, type PastStrength, type StrengthInputs } from './strengthPlan';
+import { LATERAL_ID, byId } from './strengthCatalog';
+import type { VolumeExercise } from './volume';
+import type { Priority } from './volume';
+
+const GROUP_OF: Record<Priority, VolumeExercise['groups']> = { pierna: ['cuadriceps'], gluteo: ['gluteo'], hombro_brazo: ['hombro'] };
+const vol = (p: Priority, n: number, extra: Partial<VolumeExercise> = {}): VolumeExercise =>
+  ({ day: TUE, blockType: 'fuerza', pattern: 'otro', groups: GROUP_OF[p], sets: n, ...extra });
+const week = (pierna: number, gluteo: number, hb: number) => [vol('pierna', pierna), vol('gluteo', gluteo), vol('hombro_brazo', hb)];
+const inp = (x: Partial<StrengthInputs> = {}): StrengthInputs => ({ day: THU, weekVolume: week(12, 12, 12), last48: [], history: [], sleepMin: null, longDay: null, ...x });
+const h = (s: ReturnType<typeof buildSession>, hueco: number) => s.ejercicios.filter(e => e.hueco === hueco);
+const one = (s: ReturnType<typeof buildSession>, hueco: number) => h(s, hueco)[0];
+const past = (plan: ReturnType<typeof buildSession>, day = '2026-12-03', sets: PastStrength['sets'] = []): PastStrength => ({ day, plan, sets });
+
+describe('buildSession', () => {
+  it('estructura base: 6 ejercicios, rangos, descansos y 48 min', () => {
+    const s = buildSession(inp());
+    expect(s.ejercicios.map(e => [e.hueco, e.series, e.reps, e.descanso])).toEqual([
+      [1, 4, [6, 8], 150], [2, 3, [8, 12], 120], [3, 3, [8, 12], 90], [4, 3, [10, 15], 0], [4, 3, [10, 15], 60], [5, 3, [10, 15], 75],
+    ]);
+    expect(h(s, 4).map(e => e.slot)).toEqual(['biceps', 'triceps']);
+    expect(s.minutos).toBe(48);
+    expect(estimateMinutes(s.ejercicios)).toBe(48);
+    expect(s.day).toBe(THU);
+    for (const e of s.ejercicios) expect(e.motivos.length, e.id).toBeGreaterThan(0);
+    expect(s.calentamiento).toContain(one(s, 1).nombre);
+  });
+  it('regla 1: el grupo más retrasado va al hueco 1, con su motivo', () => {
+    const s = buildSession(inp({ weekVolume: week(12, 6, 12) }));
+    expect(one(s, 1).slot).toBe('principal_gluteo');
+    expect(one(s, 2).slot).toBe('principal_pierna');
+    expect(one(s, 5).slot).toBe('acc_gluteo');
+    expect(one(s, 1).motivos).toContain('Glúteo lleva 6 series esta semana (objetivo 10–20): va como principal.');
+  });
+  it('regla 1: empate → el que no fue principal la última vez', () => {
+    const prev = buildSession(inp({ weekVolume: week(12, 6, 12) }));
+    const s = buildSession(inp({ weekVolume: week(8, 8, 12), history: [past(prev)] }));
+    expect(one(s, 1).slot).toBe('principal_pierna');
+  });
+  it('regla 2: +1 a un solo ejercicio, el del prioritario más lejos de 10', () => {
+    const s = buildSession(inp({ weekVolume: week(9, 12, 2) }));
+    expect(s.ejercicios.map(e => e.series)).toEqual([4, 3, 4, 3, 3, 3]);
+  });
+  it('regla 2: +1 en el principal de pierna o glúteo, máximo 5', () => {
+    const s = buildSession(inp({ weekVolume: week(2, 12, 12) }));
+    expect(one(s, 1).slot).toBe('principal_pierna');
+    expect(one(s, 1).series).toBe(5);
+  });
+  it('regla 2: −1 solo en el accesorio del grupo que pasa de 20', () => {
+    const s = buildSession(inp({ weekVolume: week(25, 22, 12) }));
+    expect(one(s, 1).series).toBe(4);
+    expect(one(s, 2).series).toBe(3);
+    expect(one(s, 5).series).toBe(2);
+  });
+  it('regla 2: hombro/brazo por encima de 20 → −1 en los dos del hueco 4', () => {
+    const s = buildSession(inp({ weekVolume: week(12, 12, 22) }));
+    expect(h(s, 4).map(e => e.series)).toEqual([2, 2]);
+    expect(one(s, 3).series).toBe(3);
+  });
+  it('regla 3: sentadilla pesada en 48 h → huecos 1, 2 y 5 no axiales, y lo explica', () => {
+    const s = buildSession(inp({ last48: [vol('pierna', 3, { pattern: 'sentadilla', day: WED })] }));
+    for (const n of [1, 2, 5]) {
+      expect(byId(one(s, n).id)!.axial, `hueco ${n}`).toBe(false);
+      expect(one(s, n).motivos.some(m => /espalda/.test(m))).toBe(true);
+    }
+  });
+  it('regla 3: en metcon no cuenta como pesado', () => {
+    const s = buildSession(inp({ last48: [vol('pierna', 2.5, { pattern: 'sentadilla', blockType: 'metcon' })] }));
+    expect(s.ejercicios.some(e => byId(e.id)!.axial)).toBe(true);
+  });
+  it('regla 3: hombro cargado en 48 h → elevaciones laterales', () => {
+    const s = buildSession(inp({ last48: [vol('hombro_brazo', 3)] }));
+    expect(one(s, 3).id).toBe(LATERAL_ID);
+  });
+  it('regla 4: el hueco 1 no repite el principal de la última sesión', () => {
+    const prev = buildSession(inp({ weekVolume: week(6, 12, 12) }));
+    expect(one(prev, 1).id).toBe('back_squat');
+    const s = buildSession(inp({ weekVolume: week(6, 12, 12), history: [past(prev)] }));
+    expect(one(s, 1).slot).toBe('principal_pierna');
+    expect(one(s, 1).id).not.toBe('back_squat');
+  });
+  it('regla 5: sueño corto → versión suave, −1 serie y sin subir peso', () => {
+    const prev = buildSession(inp({ weekVolume: week(6, 12, 12) })); // la última vez el principal fue pierna
+    const sets = [0, 1, 2, 3].map(i => ({ exercise: 'hip_thrust', setIdx: i, kg: 80, reps: 8 }));
+    const hist = [past(prev, '2026-12-03', sets)];
+    const s = buildSession(inp({ weekVolume: week(12, 6, 12), sleepMin: 340, history: hist }));
+    expect(one(s, 1).id).toBe('hip_thrust');
+    expect(s.suave).toBe('dormiste 5 h 40');
+    expect(s.cabecera[0]).toContain('Versión suave');
+    expect(s.ejercicios.map(e => e.series)).toEqual([4, 2, 2, 2, 2, 2]); // glúteo 6 → +1 en el hueco 1, luego −1 suave
+    expect(one(s, 1).kg).toBe(80);
+    const normal = buildSession(inp({ weekVolume: week(12, 6, 12), history: hist }));
+    expect(one(normal, 1).kg).toBe(82.5);
+  });
+  it('regla 5: jornada larga y sin dato de sueño', () => {
+    expect(buildSession(inp({ longDay: 'cirugía' })).suave).toBe('cirugía');
+    expect(buildSession(inp({ sleepMin: null })).suave).toBeNull();
+    expect(buildSession(inp({ sleepMin: 420 })).suave).toBeNull();
+  });
+  it('mínimos: nada baja de 2 series aunque se junten todas las reglas', () => {
+    const s = buildSession(inp({ weekVolume: week(25, 25, 0), sleepMin: 300 }));
+    for (const e of s.ejercicios) expect(e.series).toBeGreaterThanOrEqual(2);
+    expect(s.minutos).toBeLessThanOrEqual(60);
+  });
+  it('regla 6: trimToTime recorta primero el hueco 5 y después el 4', () => {
+    const s = buildSession(inp());
+    const big = s.ejercicios.map(e => ({ ...e, series: 5, descanso: 200 }));
+    const t = trimToTime(big, 60);
+    const by = (n: number) => t.filter(e => e.hueco === n).map(e => e.series);
+    expect(by(5)).toEqual([2]);
+    expect(by(4)).toEqual([2, 2]);
+    expect(by(1)).toEqual([5]);
+    expect(t.find(e => e.hueco === 5)!.motivos.some(m => /60 min/.test(m))).toBe(true);
+  });
+  it('sin WOD en la semana lo dice en la cabecera', () => {
+    expect(buildSession(inp({ weekVolume: [] })).cabecera).toContain('Sin WOD esta semana: volumen 0.');
+  });
+});
+
+describe('swapExercise', () => {
+  it('pasa a la siguiente opción del hueco, con motivo manual y peso nuevo', () => {
+    const s = buildSession(inp({ weekVolume: week(6, 12, 12) }));
+    const i = s.ejercicios.findIndex(e => e.hueco === 1);
+    const first = s.ejercicios[i];
+    const next = swapExercise(s, i, []);
+    const e = next.ejercicios[i];
+    expect(e.id).toBe(first.opciones[1]);
+    expect(e.manual).toBe(true);
+    expect(e.motivos[0]).toMatch(/^Cambio manual/);
+    expect(e.kg).toBeNull();
+    expect(next.ejercicios.filter((_, k) => k !== i)).toEqual(s.ejercicios.filter((_, k) => k !== i));
+    expect(next.day).toBe(s.day);
+    let cur = s;
+    for (let k = 0; k < first.opciones.length; k++) cur = swapExercise(cur, i, []);
+    expect(cur.ejercicios[i].id).toBe(first.id);
+  });
+});
