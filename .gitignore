@@ -7,3 +7,7 @@ dist
 supabase/.secrets.env
 supabase/.temp
 atajos/
+
+# Documentos personales (solo en local)
+privado/
+.DS_Store
