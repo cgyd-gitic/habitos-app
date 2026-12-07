@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
     Promise.resolve(p).then(({ data, error }) => { if (error) throw new Error(error.message); return data ?? []; });
 
   const nextStart = shiftDay(weekStart, 7);
-  const [plans, blockRows, ctxRows, tplRows, settingsRows, healthRows, persons, contacts, meRows, suppRows] = await Promise.all([
+  const [plans, blockRows, ctxRows, tplRows, settingsRows, healthRows, persons, contacts, meRows, suppRows, measureRows] = await Promise.all([
     q(db.from('week_plan').select('*').eq('user_id', userId).in('week_start', [weekStart, nextStart])),
     q(db.from('activity').select('*').eq('user_id', userId).in('kind', ['cirugia', 'congreso']).gte('day', shiftDay(weekStart, -20)).lte('day', shiftDay(nextStart, 6))),
     q(db.from('day_context').select('*').eq('user_id', userId).gte('day', weekStart).lte('day', shiftDay(nextStart, 6))),
@@ -37,6 +37,7 @@ Deno.serve(async (req) => {
     q(db.from('contact_log').select('*').eq('user_id', userId)),
     q(db.from('me_time').select('*').eq('user_id', userId).gte('day', weekStart).lte('day', shiftDay(nextStart, 6))),
     q(db.from('supplement').select('*').eq('user_id', userId).eq('active', true)),
+    q(db.from('body_measure').select('day').eq('user_id', userId).order('day', { ascending: false }).limit(1)),
   ]);
 
   const template = Object.fromEntries(tplRows.map(r => [Number(r.weekday), (r.activities as Activity[]) ?? []]));
@@ -67,6 +68,8 @@ Deno.serve(async (req) => {
     contacts: contacts as { person_id: string; at: string }[],
     meTime: meRows.map(m => ({ day: String(m.day), start: String(m.start_at).slice(0, 5), label: String(m.label) })),
     supplements: suppRows as unknown as Supplement[],
+    lastMeasureDay: measureRows[0] ? String(measureRows[0].day) : null,
+    measureEveryWeeks: Number((s.rules as { measureEveryWeeks?: number } | undefined)?.measureEveryWeeks) || undefined,
   });
 
   const { from, to } = deleteWindow(days);

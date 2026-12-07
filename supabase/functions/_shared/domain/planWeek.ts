@@ -1,6 +1,6 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import type { Activity, ContextKind } from './activities.ts';
-import { shiftDay } from './week.ts';
+import { shiftDay, weekdayOf } from './week.ts';
 import { madridToUtc, planDay, type NotifSettings, type PlannedNotification } from './notifications.ts';
 import { personsDue } from './today.ts';
 
@@ -12,6 +12,18 @@ export interface WeekInputs {
   contacts: { person_id: string; at: string }[];
   meTime: { day: string; start: string; label: string }[];
   supplements: import('./supplements.ts').Supplement[];
+  /** Día de la última medida con cinta (null si nunca). */
+  lastMeasureDay?: string | null;
+  /** Cada cuántas semanas toca medir: 2, 3 o 4. */
+  measureEveryWeeks?: number;
+}
+
+export const DEFAULT_MEASURE_WEEKS = 3;
+
+/** «Medidas y fotos»: los sábados, si nunca se midió o ya pasó el intervalo. */
+export function measureDueOn(day: string, lastMeasureDay: string | null | undefined, everyWeeks = DEFAULT_MEASURE_WEEKS): boolean {
+  if (weekdayOf(day) !== 6) return false;
+  return !lastMeasureDay || differenceInCalendarDays(parseISO(day), parseISO(lastMeasureDay)) >= everyWeeks * 7;
 }
 
 /** Avisos de varios días. Las personas se evalúan día a día y se espacian al menos 3 días. */
@@ -29,6 +41,7 @@ export function planWeek(i: WeekInputs): PlannedNotification[] {
       meTime: i.meTime.filter(m => m.day === day).map(m => ({ start: m.start, label: m.label })),
       boxToday,
       supplements: i.supplements,
+      measureDue: measureDueOn(day, i.lastMeasureDay, i.measureEveryWeeks ?? DEFAULT_MEASURE_WEEKS),
     });
     out.filter(n => n.kind === 'persona').forEach(n => lastReminded.set(String(n.data?.personId), day));
     return out;

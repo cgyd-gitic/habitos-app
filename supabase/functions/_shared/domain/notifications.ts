@@ -6,13 +6,15 @@ import { momentTimes, sortedActive, supplementLabel } from './supplements.ts';
 
 export const TZ = 'Europe/Madrid';
 
-export type NotifKind = 'agua' | 'pausa' | 'persona' | 'tiempo_para_ti' | 'desconecta' | 'planificar' | 'batch' | 'subir_wod' | 'comida' | 'suplemento' | 'semana_pendiente';
+export type NotifKind = 'agua' | 'pausa' | 'persona' | 'tiempo_para_ti' | 'desconecta' | 'planificar' | 'batch' | 'subir_wod' | 'comida' | 'suplemento' | 'semana_pendiente' | 'medidas';
 
 export interface PlannedNotification { fireAt: string; kind: NotifKind; title: string; body: string; data?: Record<string, unknown> }
 export interface NotifSettings { wake: string; disconnect: string; workStart: string; workEnd: string; disabled: NotifKind[] }
 export interface PlanExtras {
   personsDue: { id: string; name: string }[]; meTime: { start: string; label: string }[]; boxToday: boolean;
   supplements?: import('./supplements.ts').Supplement[];
+  /** Toca «Medidas y fotos» este día (lo decide planWeek con la última medida). */
+  measureDue?: boolean;
 }
 
 export const WATER_TIMES = ['07:30', '09:30', '11:00', '12:30', '14:30', '16:30', '19:00'];
@@ -82,6 +84,7 @@ export function planDay(
 
   const wd = weekdayOf(day);
   if (wd === 6) push('planificar', '09:30', 'Planifica tu semana', '10 minutos para dejar la semana lista.');
+  if (extras.measureDue) push('medidas', '09:00', 'Medidas y fotos', 'Toca medir con la cinta y hacer las fotos de progreso.');
   if (wd === 7) push('batch', '10:00', 'Batch cooking', 'Hoy toca preparar los tuppers de la semana.');
   if (extras.boxToday && !inSurgery) push('subir_wod', '09:15', 'Sube el WOD de hoy', 'Comparte la captura del WOD de hoy con el atajo «Hábitos · WOD».');
 

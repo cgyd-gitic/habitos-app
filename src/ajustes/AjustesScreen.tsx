@@ -17,7 +17,7 @@ export interface Settings {
   disconnect_time: string;
   work_start: string;
   work_end: string;
-  rules: { disabled?: NotifKind[] };
+  rules: { disabled?: NotifKind[]; measureEveryWeeks?: 2 | 3 | 4; armMode?: 'contraido' | 'relajado' };
 }
 export interface Person { id: string; name: string; every_days: number }
 
@@ -57,6 +57,7 @@ export const NOTIF_LABELS: { kind: NotifKind; label: string }[] = [
   { kind: 'subir_wod', label: 'Subir los WOD' },
   { kind: 'suplemento', label: 'Suplementos' },
   { kind: 'semana_pendiente', label: 'Semana sin generar' },
+  { kind: 'medidas', label: 'Medidas y fotos' },
 ];
 
 /** Postgres devuelve las horas como HH:mm:ss. */
@@ -223,6 +224,22 @@ export function AjustesScreen({ deps }: { deps: AjustesDeps }) {
       <Section title="Avisos">
         <div className="card">
           {NOTIF_LABELS.map(n => <Switch key={n.kind} label={n.label} checked={!disabled.includes(n.kind)} onChange={on => toggle(n.kind, on)} />)}
+          <div className="set-row">
+            <label htmlFor="measure-every">Medidas cada</label>
+            <select id="measure-every" className="field" value={String(s.rules.measureEveryWeeks ?? 3)}
+              onChange={e => update({ rules: { ...s.rules, measureEveryWeeks: Number(e.target.value) as 2 | 3 | 4 } })}>
+              {[2, 3, 4].map(n => <option key={n} value={n}>{n} semanas</option>)}
+            </select>
+          </div>
+          <div className="set-row">
+            <label htmlFor="arm-mode">Brazo</label>
+            <select id="arm-mode" className="field" value={s.rules.armMode ?? ''}
+              onChange={e => update({ rules: { ...s.rules, armMode: e.target.value as 'contraido' | 'relajado' } })}>
+              {!s.rules.armMode && <option value="" disabled>Sin elegir</option>}
+              <option value="contraido">Contraído</option>
+              <option value="relajado">Relajado</option>
+            </select>
+          </div>
         </div>
         <PushCard deps={deps} />
       </Section>

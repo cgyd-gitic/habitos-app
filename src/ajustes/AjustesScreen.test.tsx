@@ -160,3 +160,21 @@ test('el año de nacimiento se guarda al salir del campo (para el gasto aproxima
   await userEvent.tab();
   expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ birth_year: 1990 }));
 });
+
+test('«Medidas y fotos» tiene su interruptor y su intervalo, 3 semanas por defecto', async () => {
+  const save = vi.fn(async () => {});
+  renderAjustes({ saveSettings: save });
+  expect(await screen.findByRole('switch', { name: 'Medidas y fotos' })).toBeInTheDocument();
+  const every = screen.getByLabelText('Medidas cada') as HTMLSelectElement;
+  expect(every.value).toBe('3');
+  expect([...every.options].map(o => o.textContent)).toEqual(['2 semanas', '3 semanas', '4 semanas']);
+  await userEvent.selectOptions(every, '4');
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ rules: { measureEveryWeeks: 4 } }));
+});
+
+test('el modo del brazo se guarda en rules.armMode', async () => {
+  const save = vi.fn(async () => {});
+  renderAjustes({ saveSettings: save });
+  await userEvent.selectOptions(await screen.findByLabelText('Brazo'), 'relajado');
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ rules: { armMode: 'relajado' } }));
+});
