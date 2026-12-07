@@ -190,3 +190,15 @@ test('una semana lejana con cirugía de la semana anterior no la guarda como pro
   await userEvent.click(await screen.findByRole('button', { name: 'Guardar días especiales' }));
   expect(deps.saveSpecialDays).toHaveBeenCalledWith('2026-12-14', [], {});
 });
+
+test('las flechas se desactivan mientras se guarda, para no mezclar semanas', async () => {
+  let resolve!: (v: { id: string; week_start: string; version: number }) => void;
+  const saveSpecialDays = vi.fn(() => new Promise<{ id: string; week_start: string; version: number }>(r => { resolve = r; }));
+  renderSemana(TEMPLATE_WEEK, { saveSpecialDays }, { ...WED, weekStart: '2026-12-14' });
+  await userEvent.click(await screen.findByRole('button', { name: 'Guardar días especiales' }));
+  expect(screen.getByRole('button', { name: 'Semana siguiente' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Semana anterior' })).toBeDisabled();
+  resolve({ id: 'p', week_start: '2026-12-14', version: 1 });
+  expect(await screen.findByText('Días especiales guardados')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Semana siguiente' })).toBeEnabled();
+});

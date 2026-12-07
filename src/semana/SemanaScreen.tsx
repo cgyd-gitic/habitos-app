@@ -114,7 +114,8 @@ export function SemanaScreen({ weekStart: initialWeek, today = madridToday(), de
   const place = (trayId: string, day: string) => {
     const item = TRAY.find(t => t.id === trayId);
     setSelected(null);
-    if (!item) return;
+    // Mientras carga la semana, lo colocado se perdería al llegar los datos.
+    if (!item || !loaded) return;
     if (item.kind === 'festivo' || item.kind === 'vacaciones') { setContexts(c => ({ ...c, [day]: item.kind as ContextKind })); return; }
     if (item.kind === 'tiempo_para_ti') { setSheet({ type: 'newMe', day }); return; }
     if (item.kind === 'cirugia') {
@@ -210,9 +211,9 @@ export function SemanaScreen({ weekStart: initialWeek, today = madridToday(), de
   return (
     <main className="screen">
       <div className="week-nav">
-        <button type="button" className="week-arrow" aria-label="Semana anterior" disabled={weekStart <= thisMonday} onClick={() => go(-1)}>‹</button>
+        <button type="button" className="week-arrow" aria-label="Semana anterior" disabled={busy || !loaded || weekStart <= thisMonday} onClick={() => go(-1)}>‹</button>
         <div className="eyebrow">Planifica {range}</div>
-        <button type="button" className="week-arrow" aria-label="Semana siguiente" disabled={weekStart >= shiftDay(thisMonday, 7 * MAX_WEEKS_AHEAD)} onClick={() => go(1)}>›</button>
+        <button type="button" className="week-arrow" aria-label="Semana siguiente" disabled={busy || !loaded || weekStart >= shiftDay(thisMonday, 7 * MAX_WEEKS_AHEAD)} onClick={() => go(1)}>›</button>
       </div>
       <h1 className="title">Tu semana.</h1>
       {!generable && <p className="t muted far-note">Solo días especiales. El sábado anterior la generas con tu plantilla de ese momento.</p>}
