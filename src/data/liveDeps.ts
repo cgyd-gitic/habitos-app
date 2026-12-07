@@ -11,6 +11,8 @@ import { weeklyReview, type WeeklyReview } from '@domain/weeklyReview.ts';
 import { weightTrend } from '@domain/weightTrend.ts';
 import { format } from 'date-fns';
 import type { SemanaDeps, MeTime } from '../semana/SemanaScreen';
+import type { CuerpoDeps } from '../cuerpo/deps';
+import { loadCuerpo, saveMeasure, saveArmMode } from './cuerpoRepo';
 import type { HoySource } from '../hoy/HoyContainer';
 import type { AjustesDeps, Person, Settings } from '../ajustes/AjustesScreen';
 import { pushState, subscribe } from '../push/subscribe';
@@ -108,7 +110,7 @@ export const patternsRepo = (db: DbPort = supabaseDb) => ({
   },
 });
 
-export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Promise<{ count: number }> = generateWeek): { semana: SemanaDeps; hoy: HoySource; entreno: EntrenoDeps; ajustes: AjustesDeps; send: (op: QueuedOp) => Promise<void> } {
+export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Promise<{ count: number }> = generateWeek): { semana: SemanaDeps; hoy: HoySource; entreno: EntrenoDeps; ajustes: AjustesDeps; cuerpo: CuerpoDeps; send: (op: QueuedOp) => Promise<void> } {
   const send = (op: QueuedOp) => sendOp(op, db);
   return {
     send,
@@ -144,6 +146,11 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Pr
         }
         return String(data?.answer ?? '');
       },
+    },
+    cuerpo: {
+      load: today => loadCuerpo(today, db),
+      saveMeasure: m => saveMeasure(m, db),
+      saveArmMode: mode => saveArmMode(mode, db),
     },
     entreno: {
       load: today => loadEntreno(today, db),

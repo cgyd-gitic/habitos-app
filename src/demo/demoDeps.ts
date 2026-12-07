@@ -12,6 +12,8 @@ import { USER_TEMPLATE } from './template';
 import type { HoySource } from '../hoy/HoyContainer';
 import { weekStartOf } from '../data/hoyRepo';
 import type { EntrenoDeps } from '../entreno/EntrenoScreen';
+import type { CuerpoDeps } from '../cuerpo/deps';
+import type { ArmMode, Measurement } from '@domain/bodyMeasure.ts';
 import type { StrengthSessionView, WodExerciseRow, WodView } from '../data/entrenoRepo';
 import { weekdayOf } from '@domain/week.ts';
 
@@ -205,4 +207,30 @@ export const demoEntrenoDeps: EntrenoDeps = {
     demoStrength = demoStrength.map(s => (s.id === id ? { ...s, status: 'hecha' as const, plan, sets } : s));
   },
   async discardStrength(id) { demoStrength = demoStrength.filter(s => s.id !== id); },
+};
+
+// ── Cuerpo (demo): 90 días de peso inventado con una subida suave y dos mediciones inventadas. ──
+const demoMeasures: Measurement[] = [];
+let demoArmMode: ArmMode | null = null;
+export const demoCuerpoDeps: CuerpoDeps = {
+  async load(today) {
+    if (!demoMeasures.length) {
+      demoMeasures.push(
+        { day: shiftDay(today, -35), waist_cm: 84.5, chest_cm: 99, arm_cm: 35.5, arm_mode: 'contraido', thigh_cm: 57 },
+        { day: shiftDay(today, -12), waist_cm: 84, chest_cm: 100, arm_cm: 36, arm_mode: 'contraido', thigh_cm: 57.5 },
+      );
+      demoArmMode = 'contraido';
+    }
+    const health = Array.from({ length: 100 }, (_, k) => {
+      const day = shiftDay(today, k - 99);
+      const kg = 76 + k * 0.025 + Math.sin(k * 1.7) * 0.35;
+      return { day, weight_kg: k % 4 === 2 ? null : Math.round(kg * 10) / 10, fat_pct: k % 4 === 2 ? null : Math.round((17.5 + Math.cos(k) * 0.4) * 10) / 10 };
+    });
+    return { health, measures: [...demoMeasures].sort((a, b) => a.day.localeCompare(b.day)), armMode: demoArmMode };
+  },
+  async saveMeasure(m) {
+    const i = demoMeasures.findIndex(x => x.day === m.day);
+    if (i >= 0) demoMeasures[i] = m; else demoMeasures.push(m);
+  },
+  async saveArmMode(mode) { demoArmMode = mode; },
 };
