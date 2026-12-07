@@ -7,13 +7,16 @@ export const BLOCK_LABEL: Record<BlockType, string> = { fuerza: 'Fuerza', metcon
 const PATTERN_LABEL: Record<Pattern, string> = { sentadilla: 'Sentadilla', bisagra: 'Bisagra', empuje: 'Empuje', tiron: 'Tirón', olimpico: 'Olímpico', core: 'Core', cardio: 'Cardio', otro: 'Otro' };
 
 interface Row { kg: string; reps: string }
-interface Draft { key: number; name: string; pattern: Pattern; groups: Group[]; sets: number | null; reps: string; load: string | null; rows: Row[]; kg: string }
+interface Draft { key: number; name: string; pattern: Pattern; groups: Group[]; sets: number | null; rounds: string; reps: string; load: string | null; rows: Row[]; kg: string }
 interface Block { idx: number; type: BlockType; format: string; items: Draft[] }
 
 const perSet = (t: BlockType) => t === 'fuerza' || t === 'accesorio';
 const toNum = (s: string) => { const t = s.trim().replace(',', '.'); if (!t) return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : null; };
 const toInt = (s: string) => { const n = toNum(s); return n === null ? null : Math.round(n); };
 const fmt = (n: number | null) => (n === null ? '' : String(n).replace('.', ','));
+
+/** Rondas del metcon (cuentan ×0,5 en el volumen): entero 1..30 o vacío. */
+const roundsOf = (s: string) => { const n = toInt(s); return n === null || n < 1 ? null : Math.min(n, 30); };
 
 let seq = 0;
 function initBlocks(wod: WodView): Block[] {
@@ -28,7 +31,7 @@ function initBlocks(wod: WodView): Block[] {
       const s = mine.find(m => m.setIdx === i);
       return s ? { kg: fmt(s.kg), reps: s.reps === null ? '' : String(s.reps) } : { kg: '', reps: repDefault };
     });
-    b.items.push({ key: ++seq, name: e.name, pattern: e.pattern, groups: [...e.groups], sets: e.sets, reps: e.reps ?? '', load: e.load, rows, kg: fmt(mine.find(m => m.setIdx === 0)?.kg ?? null) });
+    b.items.push({ key: ++seq, name: e.name, pattern: e.pattern, groups: [...e.groups], sets: e.sets, rounds: e.sets === null ? '' : String(e.sets), reps: e.reps ?? '', load: e.load, rows, kg: fmt(mine.find(m => m.setIdx === 0)?.kg ?? null) });
   }
   return [...blocks.values()].sort((a, b) => a.idx - b.idx);
 }
@@ -46,6 +49,7 @@ export function WodReview({ wod, onConfirm, onDiscard, onCancel }: { wod: WodVie
 
   async function confirm() {
     const all = blocks.flatMap(b => b.items);
+    if (!day) { setError('Pon la fecha del WOD.'); return; }
     if (all.some(d => !d.name.trim())) { setError('Pon nombre a todos los ejercicios.'); return; }
     const exercises: ConfirmInput['exercises'] = [];
     const sets: ConfirmInput['sets'] = [];
@@ -53,7 +57,7 @@ export function WodReview({ wod, onConfirm, onDiscard, onCancel }: { wod: WodVie
       const ex = exercises.length;
       exercises.push({
         blockIdx: b.idx, blockType: b.type, blockFormat: b.format, ord, name: d.name.trim(), pattern: d.pattern, groups: d.groups,
-        sets: perSet(b.type) ? d.rows.length : d.sets, reps: d.reps.trim() || null, load: d.load,
+        sets: perSet(b.type) ? d.rows.length : b.type === 'metcon' ? roundsOf(d.rounds) : d.sets, reps: d.reps.trim() || null, load: d.load,
       });
       if (perSet(b.type)) d.rows.forEach((r, setIdx) => {
         const kg = toNum(r.kg), reps = toInt(r.reps);
@@ -123,12 +127,15 @@ export function WodReview({ wod, onConfirm, onDiscard, onCancel }: { wod: WodVie
                   </div>
                 )}
                 {b.type === 'metcon' && (
-                  <label className="wr-set">Peso <input inputMode="decimal" aria-label={`${label} kg`} value={d.kg} onChange={e => edit(bi, d.key, x => ({ ...x, kg: e.target.value }))} placeholder="kg" /></label>
+                  <div className="wr-metcon">
+                    <label>Rondas <input inputMode="numeric" aria-label={`${label} rondas`} value={d.rounds} onChange={e => edit(bi, d.key, x => ({ ...x, rounds: e.target.value }))} placeholder="1" /></label>
+                    <label>Peso <input inputMode="decimal" aria-label={`${label} kg`} value={d.kg} onChange={e => edit(bi, d.key, x => ({ ...x, kg: e.target.value }))} placeholder="kg" /></label>
+                  </div>
                 )}
               </fieldset>
             );
           })}
-          <button type="button" className="btn ghost sm" onClick={() => setBlocks(bs => bs.map((x, i) => (i !== bi ? x : { ...x, items: [...x.items, { key: ++seq, name: '', pattern: 'otro', groups: [], sets: null, reps: '', load: null, rows: [{ kg: '', reps: '' }], kg: '' }] })))}>Añadir ejercicio</button>
+          <button type="button" className="btn ghost sm" onClick={() => setBlocks(bs => bs.map((x, i) => (i !== bi ? x : { ...x, items: [...x.items, { key: ++seq, name: '', pattern: 'otro', groups: [], sets: null, rounds: '', reps: '', load: null, rows: [{ kg: '', reps: '' }], kg: '' }] })))}>Añadir ejercicio</button>
         </section>
       ))}
       {error && <p role="alert" className="wr-err">{error}</p>}

@@ -44,6 +44,9 @@ describe('parseWodText', () => {
     expect(w.blocks).toHaveLength(1);
     expect(w.blocks[0].exercises.map(e => e.name)).toEqual(['Burpee']);
   });
+  it('descarta fechas imposibles (30 de febrero)', () => {
+    expect(parseWodText(wrap({ nombre: 'A' }, 'fuerza', { fecha: '2026-02-30' }))!.date).toBeNull();
+  });
   it('conserva una fecha válida y descarta otras', () => {
     expect(parseWodText(wrap({ nombre: 'A' }, 'fuerza', { fecha: '2026-12-08' }))!.date).toBe('2026-12-08');
     expect(parseWodText(wrap({ nombre: 'A' }, 'fuerza', { fecha: '8/12' }))!.date).toBeNull();

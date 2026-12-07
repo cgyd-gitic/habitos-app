@@ -44,7 +44,8 @@ function sets(v: unknown): number | null {
   if (!Number.isFinite(n) || n <= 0) return null;
   return Math.min(30, Math.max(1, Math.round(n)));
 }
-const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+// Ida y vuelta: Date.parse acepta '2026-02-30' (lo convierte en 2 de marzo); Postgres no.
+const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
 
 export function parseWodText(text: string): ParsedWod | null {
   const j = extractJson(text) as { fecha?: unknown; bloques?: unknown } | null;

@@ -104,6 +104,24 @@ describe('WodReview', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Pon nombre a todos los ejercicios');
   });
 
+  it('en el metcon se ven y editan las rondas, que se envían como sets (1..30)', async () => {
+    const { onConfirm } = setup({ ...WOD, exercises: [WOD.exercises[0], { ...WOD.exercises[1], sets: 30 }] });
+    const rounds = screen.getByLabelText('Wall Ball rondas');
+    expect(rounds).toHaveValue('30');
+    await userEvent.clear(rounds);
+    await userEvent.type(rounds, '3');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    expect(onConfirm.mock.calls[0][0].exercises[1].sets).toBe(3);
+  });
+
+  it('no deja confirmar sin fecha', async () => {
+    const { onConfirm } = setup();
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Pon la fecha del WOD');
+  });
+
   it('descartar pide confirmación', async () => {
     const { onDiscard } = setup();
     const spy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
