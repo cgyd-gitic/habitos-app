@@ -12,6 +12,10 @@ describe('robustBaseline', () => {
 });
 
 describe('readiness', () => {
+  it('mientras aprende, cuenta los días con VFC que ya tiene aunque sean menos de 7', () => {
+    const six = Array.from({ length: 6 }, (_, k) => ({ day: shiftDay(TODAY, -(k + 1)), hrv_ms: 50 }));
+    expect(readiness(six, TODAY)).toMatchObject({ status: 'faltan_datos', baselineDays: 6 });
+  });
   const base = past(20, k => ({ hrv_ms: 55 + (k % 5) - 2, rhr: 52 + (k % 3) - 1 })); // mediana VFC 55, FC 52
   it('VFC muy por debajo de tu base → baja', () => {
     expect(readiness([...base, { day: TODAY, hrv_ms: 44, rhr: 53 }], TODAY)).toMatchObject({ status: 'baja' });

@@ -153,7 +153,7 @@ export function AtajoCard() {
     <div className="card">
       <div className="t">Apple Salud</div>
       <p className="p">
-        Un Atajo de iPhone envía cada día peso, sueño, VFC y entrenos. Sigue la guía <b>«Atajo de Salud»</b> (docs/atajo-salud.md en el repositorio):
+        Un Atajo de iPhone envía cada día pasos, sueño, FC en reposo, VFC, peso, grasa, energía activa y entrenos. Sigue la guía <b>«Atajo de Salud»</b> (docs/atajo-salud.md en el repositorio):
         el token del Atajo es el mismo valor que guardaste como <code>HEALTH_INGEST_TOKEN</code> al desplegar.
       </p>
     </div>

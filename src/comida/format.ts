@@ -17,7 +17,10 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const dayTitle = (day: string) => cap(format(parseISO(day), 'EEEE d', { locale: es }));
 /** «lunes» */
 export const weekdayName = (day: string) => format(parseISO(day), 'EEEE', { locale: es });
-export const thousands = (v: number) => (v >= 1000 ? `${Math.floor(v / 1000)}.${String(Math.round(v) % 1000).padStart(3, '0')}` : String(Math.round(v)));
+export const thousands = (v: number) => {
+  const n = Math.round(v);
+  return n >= 1000 ? `${Math.floor(n / 1000)}.${String(n % 1000).padStart(3, '0')}` : String(n);
+};
 
 /** Nombre de la receta de una comida, con la variación si la tiene. */
 export function mealName(m: Pick<Meal, 'recipeId' | 'variationId'>): string {

@@ -15,6 +15,7 @@ import { AskClaudeCard } from './AskClaudeCard';
 import type { DietPrefs, Origen, Slot } from '@domain/menuPlan.ts';
 import { DEFAULT_DIET } from '@domain/menuPlan.ts';
 import { RecipeSheet } from '../comida/RecipeSheet';
+import { thousands } from '../comida/format';
 import { SLOT_LABEL } from '../comida/format';
 import { Activity as ActivityIcon, UtensilsCrossed, BatteryLow, BatteryFull, BatteryMedium, BellOff, Droplets, HeartPulse, Moon, Pill, Scale, Users, Watch, type LucideIcon } from 'lucide-react';
 import { chipLabel } from '../semana/DayRow';
@@ -70,7 +71,6 @@ function T({ icon: I, children }: { icon: LucideIcon; children: ReactNode }) {
   return <div className="t"><I size={15} strokeWidth={2} aria-hidden="true" />{children}</div>;
 }
 const kg1 = (v: number) => v.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const thousands = (v: number) => Math.round(v).toLocaleString('es-ES');
 const daySeries = (pts: Point[], tick = 'EEEEE') => ({ points: pts.map(p => ({ label: p.day, value: p.value })), ticks: pts.map(p => dayLabel(p.day, tick).toLowerCase().replace(/^./, ch => tick === 'EEEEE' ? ch.toUpperCase() : ch)), names: pts.map(p => longDay(p.day)) });
 const lastIdx = (pts: Point[]) => { for (let i = pts.length - 1; i >= 0; i--) if (pts[i].value !== null) return i; return undefined; };
 const has = (pts: { value?: number | null; kg?: number | null }[]) => pts.some(p => (p.value ?? p.kg) != null);
@@ -119,7 +119,7 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
   const [snoozedUntil, setSnoozedUntil] = useState('');
   const [snoozeErr, setSnoozeErr] = useState('');
   const inSurgery = data.dayType === 'cirugia_d1' || data.dayType === 'cirugia_seguimiento';
-  const date = format(parseISO(data.day), "EEEE d MMM", { locale: es });
+  const date = format(parseISO(data.day), "EEEE d MMM", { locale: es }).replace(/^./, ch => ch.toUpperCase());
   const pct = Math.min(100, Math.round((water / Math.max(data.targetMl, 1)) * 100));
   const drink = (d: Drink) => {
     setWater(w => w + hydrationMl(d.id, d.ml));
@@ -138,7 +138,7 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
   return (
     <main className="screen">
       <div className="hoy-head">
-        <div className="eyebrow" style={{ textTransform: 'capitalize' }}>{date} · {data.ctx ? CONTEXT_LABELS[data.ctx] : DAY_TYPE[data.dayType]}</div>
+        <div className="eyebrow">{date} · {data.ctx ? CONTEXT_LABELS[data.ctx] : DAY_TYPE[data.dayType]}</div>
         <a href="#/ajustes" className="gear" aria-label="Ajustes">⚙︎</a>
       </div>
       <h1 className="title">{greeting(data)}</h1>

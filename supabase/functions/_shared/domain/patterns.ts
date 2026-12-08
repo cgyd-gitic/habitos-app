@@ -37,10 +37,11 @@ const pos = (v: unknown): v is number => typeof v === 'number' && Number.isFinit
 export function readiness(days: HealthLike[], today: string): Readiness {
   const from = shiftDay(today, -BASELINE_DAYS);
   const prev = days.filter(d => d.day >= from && d.day < today);
-  const hrvB = robustBaseline(prev.map(d => d.hrv_ms).filter(pos));
+  const hrvVals = prev.map(d => d.hrv_ms).filter(pos);
+  const hrvB = robustBaseline(hrvVals);
   const rhrB = robustBaseline(prev.map(d => d.rhr).filter(pos));
   const t = days.find(d => d.day === today);
-  const none: Readiness = { status: 'faltan_datos', hrvDelta: null, rhrDelta: null, baselineDays: hrvB?.n ?? 0 };
+  const none: Readiness = { status: 'faltan_datos', hrvDelta: null, rhrDelta: null, baselineDays: hrvVals.length };
   if (!hrvB || !t || !pos(t.hrv_ms)) return none;
   const hz = zScore(t.hrv_ms, hrvB);
   const rz = rhrB && pos(t.rhr) ? zScore(t.rhr, rhrB) : 0;

@@ -44,6 +44,11 @@ test('menú: un bloque por día con el origen de la comida, proteína y kcal, y 
   expect(screen.queryByText('Completa sexo, altura y año de nacimiento para ajustar calorías')).not.toBeInTheDocument();
 });
 
+test('arriba del menú sale el objetivo diario con el que se calculó', async () => {
+  render(<ComidaScreen deps={deps(mk())} today="2027-01-05" />);
+  expect(await screen.findByText('Objetivo diario: ~2.800 kcal · 140 g proteína')).toBeInTheDocument();
+});
+
 test('sin objetivo de kcal no muestra kcal y lo explica una vez', async () => {
   render(<ComidaScreen deps={deps(mk({ kcal: null }))} today="2027-01-05" />);
   expect(await screen.findByText('Completa sexo, altura y año de nacimiento para ajustar calorías')).toBeInTheDocument();

@@ -138,8 +138,8 @@ test('mientras aprende tu nivel, dice cuántos días lleva', () => {
 test('muestra el gasto aproximado del día', () => {
   renderHoy({ charts: CHARTS, energy: { bmr: 1743, active: 600, source: 'salud', total: 2517 } });
   expect(screen.getByText(/Gasto aproximado/)).toBeVisible();
-  expect(screen.getByText(/2517 kcal|2\.517 kcal/)).toBeVisible();
-  expect(screen.getByText(/basal 1743|basal 1\.743/)).toBeVisible();
+  expect(screen.getByText('Gasto aproximado: 2.517 kcal')).toBeVisible();
+  expect(screen.getByText(/basal 1\.743 \+ actividad 600/)).toBeVisible();
 });
 
 test('sin perfil completo explica qué falta para el gasto', () => {
@@ -180,4 +180,11 @@ test('sin menú no hay tarjeta de comidas', () => {
 test('si mañana toca tupper congelado, avisa esta noche', () => {
   renderHoy({ meals: MEALS, thawTonight: true });
   expect(screen.getByText('Esta noche: pasa el tupper de mañana al frigorífico')).toBeInTheDocument();
+});
+
+test('la fecha de arriba solo lleva mayúscula al principio', () => {
+  renderHoy({});
+  const eyebrow = document.querySelector('.eyebrow')!;
+  expect(eyebrow.textContent).toMatch(/^[A-ZÁÉÍÓÚ][a-záéíóú]+ \d+ [a-z]{3}/);
+  expect(getComputedStyle(eyebrow).textTransform).not.toBe('capitalize');
 });

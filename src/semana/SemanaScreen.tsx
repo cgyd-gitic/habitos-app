@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DndContext, PointerSensor, TouchSensor, KeyboardSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { addDays, format, parseISO, startOfWeek } from 'date-fns';
-import { es } from 'date-fns/locale';
 import type { Activity, ActivityKind, ContextKind } from '@domain/activities.ts';
 import { ACTIVITY_DEFAULTS, newId } from '@domain/activities.ts';
 import { applyBlocks, expandBlocks, expandCongress, buildWeek, ownBlocksOf, shiftDay, SURGERY } from '@domain/week.ts';
 import type { LoadedWeek, WeekPlanRow } from '../data/weekRepo';
 import { DayRow } from './DayRow';
 import { ReviewCard } from './ReviewCard';
+import { weekRange } from './weekRange';
 import type { WeeklyReview } from '@domain/weeklyReview.ts';
 import { Tray, TRAY, type TrayItem } from './Tray';
 import { PatternsCard, type PatternsSummary } from './PatternsCard';
@@ -175,7 +175,7 @@ export function SemanaScreen({ weekStart: initialWeek, today = madridToday(), de
     } finally { setBusy(false); }
   };
 
-  const range = `${format(parseISO(weekStart), 'd', { locale: es })}–${format(parseISO(weekEnd), "d MMM", { locale: es })}`;
+  const range = weekRange(weekStart);
   const close = () => setSheet(null);
 
   let sheetEl: ReactNode = null;
@@ -217,7 +217,7 @@ export function SemanaScreen({ weekStart: initialWeek, today = madridToday(), de
       </div>
       <h1 className="title">Tu semana.</h1>
       {!generable && <p className="t muted far-note">Solo días especiales. El sábado anterior la generas con tu plantilla de ese momento.</p>}
-      {review && <ReviewCard r={review} />}
+      {review && <ReviewCard r={review} range={weekRange(shiftDay(weekStart, -7))} />}
       {patterns && <PatternsCard p={patterns} />}
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
         <div className="card week">

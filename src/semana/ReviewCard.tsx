@@ -4,7 +4,7 @@ const hm = (min: number) => `${Math.floor(min / 60)} h ${String(min % 60).padSta
 const pct = (p: number) => `${p > 0 ? '+' : ''}${p.toLocaleString('es-ES', { maximumFractionDigits: 2 })} %`;
 
 /** Repaso del sábado: la semana que acaba, en una tarjeta. */
-export function ReviewCard({ r }: { r: WeeklyReview }) {
+export function ReviewCard({ r, range }: { r: WeeklyReview; range: string }) {
   const rows: [string, string, string?][] = [
     ['Sueño medio', r.sleepAvgMin === null ? 'sin datos' : hm(r.sleepAvgMin), r.sleepAvgMin !== null ? `${r.sleepNights} noches` : undefined],
     ['Entrenos', r.trainingsDone === null ? 'sin datos' : `${r.trainingsDone} de ${r.trainingsPlanned}`],
@@ -15,7 +15,7 @@ export function ReviewCard({ r }: { r: WeeklyReview }) {
   if (r.weight) rows.push(['Peso (media)', r.weight.pctPerWeek === null ? 'faltan pesajes' : pct(r.weight.pctPerWeek), `${r.weight.avgKg.toLocaleString('es-ES')} kg`]);
   return (
     <div className="card review">
-      <div className="t">Repaso de la semana</div>
+      <div className="t">Repaso de la semana pasada · {range}</div>
       {rows.map(([k, v, sub]) => (
         <div className="line" key={k}>
           <span>{k}</span>

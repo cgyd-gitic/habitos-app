@@ -92,7 +92,7 @@ test('repaso de la semana que acaba antes de planificar la siguiente', async () 
     supplementsTaken: 6, supplementsExpected: 7, weight: { avgKg: 78.3, prevAvgKg: 78, pctPerWeek: 0.38, status: 'en_rango' as const },
   }));
   renderSemana(TEMPLATE_WEEK, { loadReview });
-  expect(await screen.findByText('Repaso de la semana')).toBeVisible();
+  expect(await screen.findByText('Repaso de la semana pasada · 30 nov–6 dic')).toBeVisible();
   expect(loadReview).toHaveBeenCalledWith('2026-11-30');
   expect(screen.getByText('6 h 50')).toBeVisible();
   expect(screen.getByText('4 de 5')).toBeVisible();
@@ -105,7 +105,7 @@ test('sin datos de Salud el repaso lo dice en vez de mostrar ceros', async () =>
     sleepAvgMin: null, sleepNights: 0, trainingsDone: null, trainingsPlanned: 5, personsContacted: 0, meTimeCount: 0,
     supplementsTaken: 0, supplementsExpected: 0, weight: null,
   }) });
-  expect(await screen.findByText('Repaso de la semana')).toBeVisible();
+  expect(await screen.findByText(/^Repaso de la semana pasada/)).toBeVisible();
   expect(screen.getAllByText('sin datos').length).toBeGreaterThanOrEqual(2);
 });
 

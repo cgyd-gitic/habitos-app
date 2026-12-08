@@ -210,6 +210,17 @@ describe('planMenu', () => {
     expect(plan({ prefs: { exclusiones: ['frutos_secos'] } }).days.every(d => d.meals.some(m => m.slot === 'batido'))).toBe(true);
   });
 
+  it('batch: con una sola base los pasos no repiten su nombre; con varias, sí', () => {
+    const plans = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].flatMap(seed => [1, 3].map(n => plan({ seed, days: week(n === 1 ? { 0: { kind: 'libre' }, 1: { kind: 'libre' }, 3: { kind: 'libre' }, 4: { kind: 'libre' } } : {}) })));
+    const one = plans.find(p => new Set(p.batch.items.map(i => i.recipeId)).size === 1)!;
+    const many = plans.find(p => new Set(p.batch.items.map(i => i.recipeId)).size > 1)!;
+    expect(one).toBeDefined(); expect(many).toBeDefined();
+    const name = recipeById(one.batch.items[0].recipeId)!.nombre;
+    one.batch.pasos.forEach(p => expect(p.toLowerCase()).not.toContain(name.toLowerCase()));
+    const n2 = recipeById(many.batch.items[0].recipeId)!.nombre;
+    expect(many.batch.pasos.some(p => p.startsWith(`${n2}: `))).toBe(true);
+  });
+
   it('cuenta plantas distintas', () => {
     const d = [{ day: WS, meals: [
       { slot: 'cena' as const, recipeId: 'tortilla_espinacas', factor: 1, origen: 'fresco' as const, proteinG: 0, kcal: 0 },

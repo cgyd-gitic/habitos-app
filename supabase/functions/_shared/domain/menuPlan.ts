@@ -176,11 +176,14 @@ export function describeBatch(days: MenuDay[], items: BatchItem[], prefs: DietPr
   const tuppers = items.reduce((s, i) => s + i.tuppers, 0);
   const pasos: string[] = [];
   if (bases.length > 1) pasos.push(`Empieza por ${bases[0].nombre.toLowerCase()}: mientras se hace, prepara lo demás.`);
-  bases.forEach(b => b.pasos.forEach(p => pasos.push(`${b.nombre}: ${p}`)));
+  // Con una sola base, su nombre ya encabeza la tarjeta: no se repite en cada paso.
+  const several = bases.length > 1;
+  bases.forEach(b => b.pasos.forEach(p => pasos.push(several ? `${b.nombre}: ${p}` : p)));
   items.forEach(i => {
     const b = bases.find(x => x.id === i.recipeId)!;
     const v = b.variations?.find(x => x.id === i.variationId);
-    pasos.push(`${i.tuppers} ${i.tuppers === 1 ? 'tupper' : 'tuppers'} ${b.nombre.toLowerCase()} · ${v?.nombre.toLowerCase() ?? ''} (${i.days.map(letter).join(', ')}): ${v?.paso ?? ''}`);
+    const what = several ? `${b.nombre.toLowerCase()} · ${v?.nombre.toLowerCase() ?? ''}` : (v?.nombre.toLowerCase() ?? '');
+    pasos.push(`${i.tuppers} ${i.tuppers === 1 ? 'tupper' : 'tuppers'} ${what} (${i.days.map(letter).join(', ')}): ${v?.paso ?? ''}`);
   });
   const groups = (o: Origen) => [...new Set(days.filter(d => d.meals.some(m => m.origen === o)).map(d => letter(d.day)))];
   const destino = (['nevera', 'congelador'] as Origen[]).filter(o => groups(o).length).map(o => `${groups(o).join(', ')} → ${o}`).join(' · ');
