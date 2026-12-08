@@ -87,6 +87,16 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
 - **Medidas:** cada 3 semanas (2–4, en Ajustes) el sábado a las 09:00 sale el aviso «Medidas y fotos»; se quita solo al apuntar medidas. Cada zona explica cómo medir; un salto de más del 8 % pide confirmación. El brazo se mide siempre igual (contraído o relajado, en Ajustes).
 - **Fotos:** frontal, lateral y espalda. Se guardan **solo en este iPhone** (nunca se suben); si borras la app, se pierden. **Comparar** pone dos fechas lado a lado.
 
+## Comida
+
+Generar semana también prepara el menú: tuppers del domingo para las comidas entre semana (los de lunes a miércoles van a la nevera y los de jueves y viernes al congelador), cenas frescas y rápidas, y snacks. Las recetas salen de un recetario integrado que rota con reglas, sin IA.
+
+- **Menú**: cada día con sus comidas, de dónde sale cada una (nevera, congelador, fresco o fuera) y la proteína aproximada. Toca una receta para ver ingredientes y pasos.
+- **Recetas**: el batch del domingo con sus pasos en orden y las cenas de la semana. «Cambiar» propone otra base u otra cena.
+- **Compra**: la lista por secciones, con las cantidades en envases. Marca lo que ya has cogido.
+
+En Ajustes → Comida eliges qué excluir, si lo quieres sin lactosa, cada cuánto como mucho quieres pescado y cuántos tuppers caben en tu nevera y en tu congelador. La noche antes de un tupper congelado llega un aviso para pasarlo al frigorífico.
+
 ## Patrones personales
 
 La app aprende de tus propios datos (últimos 90 días, calculado en el móvil; nada sale a terceros):

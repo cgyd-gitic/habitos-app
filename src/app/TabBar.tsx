@@ -1,15 +1,15 @@
 import { CalendarDays, Dumbbell, PersonStanding, ShoppingBasket, Sun, type LucideIcon } from 'lucide-react';
 
-export type Tab = 'hoy' | 'semana' | 'entreno' | 'cuerpo' | 'despensa';
+export type Tab = 'hoy' | 'semana' | 'entreno' | 'cuerpo' | 'comida';
 
-const ICONS: Record<Tab, LucideIcon> = { hoy: Sun, semana: CalendarDays, entreno: Dumbbell, cuerpo: PersonStanding, despensa: ShoppingBasket };
+const ICONS: Record<Tab, LucideIcon> = { hoy: Sun, semana: CalendarDays, entreno: Dumbbell, cuerpo: PersonStanding, comida: ShoppingBasket };
 
 export const TABS: { id: Tab; label: string }[] = [
   { id: 'hoy', label: 'Hoy' },
   { id: 'semana', label: 'Semana' },
   { id: 'entreno', label: 'Entreno' },
   { id: 'cuerpo', label: 'Cuerpo' },
-  { id: 'despensa', label: 'Despensa' },
+  { id: 'comida', label: 'Comida' },
 ];
 
 export function TabBar({ current }: { current: string }) {

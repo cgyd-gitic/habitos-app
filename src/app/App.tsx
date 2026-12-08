@@ -12,17 +12,19 @@ function Proximamente({ title }: { title: string }) {
   );
 }
 
-export interface Screens { hoy?: ReactNode; semana?: ReactNode; entreno?: ReactNode; cuerpo?: ReactNode; ajustes?: ReactNode }
+export interface Screens { hoy?: ReactNode; semana?: ReactNode; entreno?: ReactNode; cuerpo?: ReactNode; comida?: ReactNode; ajustes?: ReactNode }
 
 export default function App({ screens = {} }: { screens?: Screens }) {
   const route = useHashRoute();
-  const tab = route.split('/')[0];
+  const raw = route.split('/')[0];
+  // La pestaña Despensa pasó a llamarse Comida: los enlaces antiguos siguen funcionando.
+  const tab = raw === 'despensa' ? 'comida' : raw;
   let content: ReactNode;
   switch (tab) {
     case 'semana': content = screens.semana ?? <Proximamente title="Semana" />; break;
     case 'entreno': content = screens.entreno ?? <Proximamente title="Entreno" />; break;
     case 'cuerpo': content = screens.cuerpo ?? <Proximamente title="Cuerpo" />; break;
-    case 'despensa': content = <Proximamente title="Despensa" />; break;
+    case 'comida': content = screens.comida ?? <Proximamente title="Comida" />; break;
     case 'ajustes': content = screens.ajustes ?? <Proximamente title="Ajustes" />; break;
     default: content = screens.hoy ?? <Proximamente title="Hoy" />;
   }

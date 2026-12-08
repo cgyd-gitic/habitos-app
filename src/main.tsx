@@ -7,6 +7,7 @@ import { photoStore } from './cuerpo/photoStore';
 import { HoyContainer } from './hoy/HoyContainer';
 import { AjustesScreen } from './ajustes/AjustesScreen';
 import { EntrenoScreen } from './entreno/EntrenoScreen';
+import { ComidaScreen } from './comida/ComidaScreen';
 import { SettingsGate } from './ajustes/Onboarding';
 import { AuthGate } from './data/auth';
 import { isConfigured } from './data/supabase';
@@ -15,7 +16,7 @@ import { liveDeps } from './data/liveDeps';
 import { syncPush } from './push/subscribe';
 import { useEffect } from 'react';
 import { installNoZoom } from './app/noZoom';
-import { demoSemanaDeps, demoHoySource, demoAjustesDeps, demoEntrenoDeps, demoCuerpoDeps } from './demo/demoDeps';
+import { demoSemanaDeps, demoHoySource, demoAjustesDeps, demoEntrenoDeps, demoCuerpoDeps, demoComidaDeps } from './demo/demoDeps';
 
 /** Dentro de la sesión: re-sincroniza la suscripción push al abrir la app. */
 function PushSync() {
@@ -40,6 +41,7 @@ if (isConfigured()) {
             semana: <SemanaScreen deps={deps.semana} />,
             entreno: <EntrenoScreen deps={deps.entreno} />,
             cuerpo: <CuerpoScreen deps={deps.cuerpo} photos={photoStore} />,
+            comida: <ComidaScreen deps={deps.comida} />,
             ajustes: <AjustesScreen deps={deps.ajustes} />,
           }} />
         </SettingsGate>
@@ -55,6 +57,7 @@ if (isConfigured()) {
         semana: <SemanaScreen deps={demoSemanaDeps} />,
         entreno: <EntrenoScreen deps={demoEntrenoDeps} />,
         cuerpo: <CuerpoScreen deps={demoCuerpoDeps} photos={photoStore} />,
+        comida: <ComidaScreen deps={demoComidaDeps} />,
         ajustes: <AjustesScreen deps={demoAjustesDeps} />,
       }} />
     </StrictMode>,
