@@ -123,3 +123,14 @@ test('entreno: borrar y confirmar van a wod / confirm_wod', async () => {
     { op: 'rpc', table: 'confirm_wod', arg: { p_wod: 'w1', p_day: '2026-12-08', p_exercises: [], p_sets: [] } },
   ]);
 });
+
+test('comida: marcar con compra y corregir la despensa van a pantry_move', async () => {
+  const db = fakeDb();
+  const c = liveDeps(db, async () => ({ count: 0 })).comida;
+  await c.toggleCheck('2027-01-04', 'arroz', true, { qty: 1000, day: '2027-01-02' });
+  await c.setStock('aceite', 500, '2027-01-02');
+  expect(db.calls.filter(x => x.table === 'pantry_move')).toEqual([
+    { op: 'insert', table: 'pantry_move', arg: [{ ingredient_id: 'arroz', day: '2027-01-02', kind: 'compra', qty: 1000, week_start: '2027-01-04' }] },
+    { op: 'insert', table: 'pantry_move', arg: [{ ingredient_id: 'aceite', day: '2027-01-02', kind: 'ajuste', qty: 500 }] },
+  ]);
+});

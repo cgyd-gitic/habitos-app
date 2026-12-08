@@ -144,6 +144,20 @@ function estimate(m: Meal, prefs: DietPrefs): Meal {
 const plural = (label: string, n: number) => (n === 1 ? label : /[aeiouk]$/.test(label) ? `${label}s` : `${label}es`);
 const fmtKg = (g: number) => (g >= 1000 ? `${(Math.round(g / 100) / 10).toString().replace('.', ',')} kg` : `${Math.round(g / 10) * 10} g`);
 
+const packCount = (size: number, qty: number) => Math.max(1, Math.ceil(qty / size - 1e-9));
+/** Cómo se compra una cantidad: «2 bandejas», «7 ud», «1,2 kg» o «un poco». */
+export function packLabel(id: string, qty: number): string {
+  const ing = ingredientById(id)!;
+  if (ing.envase) { const n = packCount(ing.envase.size, qty); return `${n} ${plural(ing.envase.label, n)}`; }
+  return ing.unit === 'ud' ? `${Math.ceil(qty - 1e-9)} ud` : qty < 10 ? 'un poco' : fmtKg(qty);
+}
+/** La cantidad que entra en casa al comprar `qty`: envases enteros o unidades enteras. */
+export function packQty(id: string, qty: number): number {
+  const ing = ingredientById(id)!;
+  if (ing.envase) return packCount(ing.envase.size, qty) * ing.envase.size;
+  return ing.unit === 'ud' ? Math.ceil(qty - 1e-9) : Math.round(qty);
+}
+
 export function buildShopping(days: MenuDay[], prefs: DietPrefs): ShoppingItem[] {
   const sum = new Map<string, number>();
   days.forEach(d => d.meals.filter(m => m.origen !== 'fuera').forEach(m =>
@@ -151,10 +165,7 @@ export function buildShopping(days: MenuDay[], prefs: DietPrefs): ShoppingItem[]
   return [...sum.entries()].map(([id, raw]) => {
     const ing = ingredientById(id)!;
     const qty = ing.unit === 'ud' ? Math.round(raw * 10) / 10 : Math.round(raw);
-    let label: string;
-    if (ing.envase) { const n = Math.max(1, Math.ceil(qty / ing.envase.size - 1e-9)); label = `${n} ${plural(ing.envase.label, n)}`; }
-    else label = ing.unit === 'ud' ? `${Math.ceil(qty)} ud` : qty < 10 ? 'un poco' : fmtKg(qty);
-    return { ingredientId: id, nombre: ing.nombre, section: ing.section, qty, unit: ing.unit, label };
+    return { ingredientId: id, nombre: ing.nombre, section: ing.section, qty, unit: ing.unit, label: packLabel(id, qty) };
   }).sort((a, b) => SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section) || a.nombre.localeCompare(b.nombre, 'es'));
 }
 

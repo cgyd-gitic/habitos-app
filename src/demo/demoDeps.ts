@@ -14,6 +14,7 @@ import { weekStartOf } from '../data/hoyRepo';
 import type { EntrenoDeps } from '../entreno/EntrenoScreen';
 import type { CuerpoDeps } from '../cuerpo/deps';
 import type { ComidaDeps } from '../comida/deps';
+import type { PantryMove } from '@domain/pantry.ts';
 import { DEFAULT_DIET, planMenu, type MenuPlan } from '@domain/menuPlan.ts';
 import { dayInfos } from '@domain/planWeek.ts';
 import type { ArmMode, Measurement } from '@domain/bodyMeasure.ts';
@@ -245,6 +246,7 @@ export const demoCuerpoDeps: CuerpoDeps = {
 // ── Comida (demo): menú generado en memoria con la semana de la demo y objetivos inventados. ──
 const demoMenus = new Map<string, MenuPlan>();
 const demoChecks = new Map<string, Set<string>>();
+const demoMoves: PantryMove[] = [];
 function demoMenu(weekStart: string, acts: Activity[], ctx: Record<string, ContextKind>): MenuPlan {
   const days = Array.from({ length: 7 }, (_, i) => shiftDay(weekStart, i));
   const prev = demoMenus.get(shiftDay(weekStart, -7));
@@ -255,7 +257,7 @@ export const demoComidaDeps: ComidaDeps = {
     if (!demoMenus.has(weekStart)) {
       demoMenus.set(weekStart, demoMenu(weekStart, buildWeek(weekStart, USER_TEMPLATE, [], {}), {}));
     }
-    return { weekStart, plan: demoMenus.get(weekStart)!, checked: [...(demoChecks.get(weekStart) ?? [])] };
+    return { weekStart, plan: demoMenus.get(weekStart)!, checked: [...(demoChecks.get(weekStart) ?? [])], moves: [...demoMoves], plans: [...demoMenus.values()] };
   },
   async savePlan(weekStart, plan) {
     demoMenus.set(weekStart, plan);
@@ -264,9 +266,14 @@ export const demoComidaDeps: ComidaDeps = {
     demoChecks.set(weekStart, new Set(kept));
     return kept;
   },
-  async toggleCheck(weekStart, id, on) {
+  async toggleCheck(weekStart, id, on, purchase) {
     const s = demoChecks.get(weekStart) ?? new Set<string>();
     if (on) s.add(id); else s.delete(id);
     demoChecks.set(weekStart, s);
+    if (on && purchase) demoMoves.push({ ingredientId: id, day: purchase.day, kind: 'compra', qty: purchase.qty, weekStart, at: new Date().toISOString() });
+    if (!on) for (let i = demoMoves.length - 1; i >= 0; i--) if (demoMoves[i].kind === 'compra' && demoMoves[i].weekStart === weekStart && demoMoves[i].ingredientId === id) demoMoves.splice(i, 1);
+  },
+  async setStock(id, qty, day) {
+    demoMoves.push({ ingredientId: id, day, kind: 'ajuste', qty, at: new Date().toISOString() });
   },
 };

@@ -3,22 +3,26 @@ import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { swapRecipe, type Meal, type MenuPlan } from '@domain/menuPlan.ts';
 import { shiftDay } from '@domain/week.ts';
+import { shoppingNeeds, stockAt, type PantryMove } from '@domain/pantry.ts';
 import type { ComidaDeps } from './deps';
 import { weekStartOf } from '../data/hoyRepo';
 import { madridToday } from '../cuerpo/format';
 import { MenuView } from './MenuView';
 import { RecipesView } from './RecipesView';
 import { ShoppingView } from './ShoppingView';
+import { PantryView } from './PantryView';
 import { RecipeSheet } from './RecipeSheet';
 import './comida.css';
 
-type Tab = 'menu' | 'recetas' | 'compra';
-const TABS: { id: Tab; label: string }[] = [{ id: 'menu', label: 'Menú' }, { id: 'recetas', label: 'Recetas' }, { id: 'compra', label: 'Compra' }];
+type Tab = 'menu' | 'recetas' | 'compra' | 'despensa';
+const TABS: { id: Tab; label: string }[] = [{ id: 'menu', label: 'Menú' }, { id: 'recetas', label: 'Recetas' }, { id: 'compra', label: 'Compra' }, { id: 'despensa', label: 'Despensa' }];
 
 export function ComidaScreen({ deps, today = madridToday() }: { deps: ComidaDeps; today?: string }) {
   const [ws, setWs] = useState(() => weekStartOf(today));
   const [plan, setPlan] = useState<MenuPlan | null | undefined>(undefined);
   const [checked, setChecked] = useState<string[]>([]);
+  const [moves, setMoves] = useState<PantryMove[]>([]);
+  const [history, setHistory] = useState<MenuPlan[]>([]);
   const [tab, setTab] = useState<Tab>('menu');
   const [open, setOpen] = useState<Meal | null>(null);
   const [err, setErr] = useState('');
@@ -27,7 +31,7 @@ export function ComidaScreen({ deps, today = madridToday() }: { deps: ComidaDeps
   useEffect(() => {
     let alive = true;
     setPlan(undefined); setErr('');
-    deps.load(ws).then(d => { if (alive) { setPlan(d.plan); setChecked(d.checked); } }, e => { if (alive) { setPlan(null); setErr(`No se pudo cargar: ${(e as Error).message}`); } });
+    deps.load(ws).then(d => { if (alive) { setPlan(d.plan); setChecked(d.checked); setMoves(d.moves ?? []); setHistory(d.plans ?? []); } }, e => { if (alive) { setPlan(null); setErr(`No se pudo cargar: ${(e as Error).message}`); } });
     return () => { alive = false; };
   }, [deps, ws]);
 
@@ -40,10 +44,24 @@ export function ComidaScreen({ deps, today = madridToday() }: { deps: ComidaDeps
     catch (e) { setErr(`No se guardó: ${(e as Error).message}`); }
     finally { setBusy(false); }
   };
+  const plans = plan ? [...history.filter(p => p.weekStart !== ws), plan] : history;
+  const needs = plan ? shoppingNeeds(plan, plans, moves, today) : [];
   const toggle = async (id: string, on: boolean) => {
+    const item = needs.find(i => i.ingredientId === id);
+    const purchase = on && item && item.buyQty > 0 ? { qty: item.buyQty, day: today } : undefined;
+    const prevMoves = moves;
     setChecked(c => (on ? [...c, id] : c.filter(x => x !== id)));
-    try { await deps.toggleCheck(ws, id, on); }
-    catch (e) { setChecked(c => (on ? c.filter(x => x !== id) : [...c, id])); setErr(`No se guardó: ${(e as Error).message}`); }
+    setMoves(ms => purchase
+      ? [...ms, { ingredientId: id, day: today, kind: 'compra', qty: purchase.qty, weekStart: ws, at: new Date().toISOString() }]
+      : on ? ms : ms.filter(m => !(m.kind === 'compra' && m.weekStart === ws && m.ingredientId === id)));
+    try { await (purchase ? deps.toggleCheck(ws, id, on, purchase) : deps.toggleCheck(ws, id, on)); }
+    catch (e) { setChecked(c => (on ? c.filter(x => x !== id) : [...c, id])); setMoves(prevMoves); setErr(`No se guardó: ${(e as Error).message}`); }
+  };
+  const setStock = async (id: string, qty: number) => {
+    const prevMoves = moves;
+    setMoves(ms => [...ms, { ingredientId: id, day: today, kind: 'ajuste', qty, at: new Date().toISOString() }]);
+    try { await deps.setStock(id, qty, today); }
+    catch (e) { setMoves(prevMoves); setErr(`No se guardó: ${(e as Error).message}`); }
   };
 
   const end = shiftDay(ws, 6);
@@ -66,7 +84,8 @@ export function ComidaScreen({ deps, today = madridToday() }: { deps: ComidaDeps
         {plan.avisos.map(a => <p key={a} className="cm-warn">{a}</p>)}
         {tab === 'menu' && <MenuView plan={plan} busy={busy} onOpen={setOpen} onSwapCena={day => swap({ kind: 'cena', day })} />}
         {tab === 'recetas' && <RecipesView plan={plan} busy={busy} onOpen={setOpen} onSwapBase={id => swap({ kind: 'base', recipeId: id })} onSwapCena={day => swap({ kind: 'cena', day })} />}
-        {tab === 'compra' && <ShoppingView plan={plan} checked={checked} onToggle={toggle} />}
+        {tab === 'compra' && <ShoppingView items={needs} checked={checked} onToggle={toggle} />}
+        {tab === 'despensa' && <PantryView plan={plan} stock={stockAt(moves, plans, today)} moves={moves} onSet={setStock} />}
         {open && <RecipeSheet meal={open} prefs={plan.inputs.prefs} onClose={() => setOpen(null)} />}
       </>}
     </main>

@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { ComidaScreen } from './ComidaScreen';
 import type { ComidaDeps } from './deps';
 import { DEFAULT_DIET, planMenu, type DayInfo, type MenuPlan } from '@domain/menuPlan.ts';
-import { recipeById } from '@domain/recipes.ts';
+import { ingredientById, recipeById } from '@domain/recipes.ts';
+import type { PantryMove } from '@domain/pantry.ts';
 
 const WS = '2027-01-04';
 const DAYS = ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10'];
@@ -11,10 +12,11 @@ const mk = (o: { kcal?: number | null; pescado?: 0 | 1 | 2 | 3 } = {}): MenuPlan
   weekStart: WS, prefs: { ...DEFAULT_DIET, pescadoCadaSemanas: o.pescado ?? 0 }, targets: { proteinG: 140, kcal: o.kcal === undefined ? 2800 : o.kcal }, history: [], seed: 'ui',
   days: DAYS.map((day, i): DayInfo => ({ day, kind: i < 5 ? 'trabajo' : 'libre', earlyBox: i === 0 })),
 });
-const deps = (plan: MenuPlan | null, over: Partial<ComidaDeps> = {}): ComidaDeps => ({
-  load: vi.fn(async (ws: string) => ({ weekStart: ws, plan: ws === WS ? plan : null, checked: [] })),
+const deps = (plan: MenuPlan | null, over: Partial<ComidaDeps> = {}, moves: PantryMove[] = []): ComidaDeps => ({
+  load: vi.fn(async (ws: string) => ({ weekStart: ws, plan: ws === WS ? plan : null, checked: [], moves, plans: plan ? [plan] : [] })),
   savePlan: vi.fn(async () => []),
   toggleCheck: vi.fn(async () => {}),
+  setStock: vi.fn(async () => {}),
   ...over,
 });
 const name = (id?: string) => recipeById(id!)!.nombre;
@@ -27,7 +29,7 @@ test('sin menú lo explica', async () => {
 test('segmentos Menú · Recetas · Compra, con Menú por defecto', async () => {
   render(<ComidaScreen deps={deps(mk())} today="2027-01-05" />);
   const tabs = await screen.findAllByRole('tab');
-  expect(tabs.map(t => t.textContent)).toEqual(['Menú', 'Recetas', 'Compra']);
+  expect(tabs.map(t => t.textContent)).toEqual(['Menú', 'Recetas', 'Compra', 'Despensa']);
   expect(screen.getByRole('tab', { name: 'Menú' })).toHaveAttribute('aria-selected', 'true');
 });
 
@@ -104,12 +106,13 @@ test('recetas: el batch con sus tuppers, destino y pasos, «Cambiar» en una bas
 test('compra: agrupada por secciones; marcar llama a toggleCheck', async () => {
   const plan = mk();
   const toggle = vi.fn(async () => {});
-  render(<ComidaScreen deps={deps(plan, { toggleCheck: toggle })} today="2027-01-05" />);
+  render(<ComidaScreen deps={deps(plan, { toggleCheck: toggle })} today="2027-01-04" />);
   await userEvent.click(await screen.findByRole('tab', { name: 'Compra' }));
   expect(screen.getByRole('heading', { name: 'Verdura congelada' })).toBeInTheDocument();
-  const first = plan.compra[0];
+  const first = plan.compra.find(c => ingredientById(c.ingredientId)!.envase)!;
   await userEvent.click(screen.getByRole('checkbox', { name: new RegExp(first.nombre) }));
-  expect(toggle).toHaveBeenCalledWith(WS, first.ingredientId, true);
+  const size = ingredientById(first.ingredientId)!.envase!.size;
+  expect(toggle).toHaveBeenCalledWith(WS, first.ingredientId, true, { qty: Math.ceil(first.qty / size - 1e-9) * size, day: '2027-01-04' });
 });
 
 test('los avisos del plan salen arriba', async () => {
@@ -125,4 +128,55 @@ test('las flechas cambian de semana', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Semana siguiente' }));
   expect(d.load).toHaveBeenLastCalledWith('2027-01-11');
   expect(await screen.findByText('Aún no hay menú para esta semana. Pulsa Generar semana en Semana.')).toBeInTheDocument();
+});
+
+const at = '2027-01-04T09:00:00Z';
+test('compra: lo que ya tienes no se compra y lo que tienes a medias se resta', async () => {
+  const plan = mk();
+  const [full, half] = plan.compra.filter(c => c.unit === 'g' && c.qty >= 100);
+  const moves: PantryMove[] = [
+    { ingredientId: full.ingredientId, day: '2027-01-04', kind: 'ajuste', qty: full.qty, at },
+    { ingredientId: half.ingredientId, day: '2027-01-04', kind: 'ajuste', qty: Math.round(half.qty / 2), at },
+  ];
+  render(<ComidaScreen deps={deps(plan, {}, moves)} today="2027-01-04" />);
+  await userEvent.click(await screen.findByRole('tab', { name: 'Compra' }));
+  const casa = screen.getByRole('region', { name: 'Ya lo tienes en casa' });
+  expect(within(casa).getByText(full.nombre)).toBeInTheDocument();
+  expect(screen.queryByRole('checkbox', { name: new RegExp(full.nombre) })).toBeNull();
+  const line = screen.getByRole('checkbox', { name: new RegExp(half.nombre) }).closest('label')!;
+  expect(within(line).getByText(/tienes/)).toBeInTheDocument();
+});
+
+test('despensa: corregir una cantidad guarda un ajuste y la compra lo resta', async () => {
+  const plan = mk();
+  const c = plan.compra.find(x => x.unit === 'g' && x.qty >= 100)!;
+  const setStock = vi.fn(async () => {});
+  render(<ComidaScreen deps={deps(plan, { setStock })} today="2027-01-04" />);
+  await userEvent.click(await screen.findByRole('tab', { name: 'Despensa' }));
+  const input = screen.getByRole('spinbutton', { name: new RegExp(`^${c.nombre}`) });
+  await userEvent.clear(input);
+  await userEvent.type(input, String(c.qty));
+  await userEvent.tab();
+  expect(setStock).toHaveBeenCalledWith(c.ingredientId, c.qty, '2027-01-04');
+  await userEvent.click(screen.getByRole('tab', { name: 'Compra' }));
+  expect(within(screen.getByRole('region', { name: 'Ya lo tienes en casa' })).getByText(c.nombre)).toBeInTheDocument();
+});
+
+test('despensa: añadir otro producto que no está en el menú', async () => {
+  const plan = mk();
+  render(<ComidaScreen deps={deps(plan)} today="2027-01-04" />);
+  await userEvent.click(await screen.findByRole('tab', { name: 'Despensa' }));
+  const select = screen.getByRole('combobox', { name: 'Añadir otro producto' });
+  const option = within(select).getAllByRole('option')[1] as HTMLOptionElement;
+  await userEvent.selectOptions(select, option.value);
+  expect(screen.getByRole('spinbutton', { name: new RegExp(`^${option.textContent}`) })).toBeInTheDocument();
+});
+
+test('despensa: muestra lo comprado esta semana', async () => {
+  const plan = mk();
+  const c = plan.compra[0];
+  const moves: PantryMove[] = [{ ingredientId: c.ingredientId, day: '2027-01-02', kind: 'compra', qty: 500, weekStart: WS, at }];
+  render(<ComidaScreen deps={deps(plan, {}, moves)} today="2027-01-04" />);
+  await userEvent.click(await screen.findByRole('tab', { name: 'Despensa' }));
+  expect(within(screen.getByRole('region', { name: 'Comprado para esta semana' })).getByText(new RegExp(c.nombre))).toBeInTheDocument();
 });

@@ -5,5 +5,8 @@ import type { ComidaData } from '../data/comidaRepo';
 export interface ComidaDeps {
   load(weekStart: string): Promise<ComidaData>;
   savePlan(weekStart: string, plan: MenuPlan): Promise<string[]>;
-  toggleCheck(weekStart: string, ingredientId: string, on: boolean): Promise<void>;
+  /** Con `purchase`, lo comprado entra en la despensa; al desmarcar, sale. */
+  toggleCheck(weekStart: string, ingredientId: string, on: boolean, purchase?: { qty: number; day: string }): Promise<void>;
+  /** Cantidad real en casa (g o ud) desde `day`. */
+  setStock(ingredientId: string, qty: number, day: string): Promise<void>;
 }

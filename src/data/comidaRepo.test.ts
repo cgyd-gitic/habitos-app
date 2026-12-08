@@ -1,5 +1,5 @@
 import { clear } from 'idb-keyval';
-import { loadComida, savePlan, toggleCheck } from './comidaRepo';
+import { loadComida, savePlan, setStock, toggleCheck } from './comidaRepo';
 import type { DbPort, Row } from './db';
 import { DEFAULT_DIET, planMenu, type MenuPlan } from '@domain/menuPlan.ts';
 
@@ -10,13 +10,13 @@ const PLAN: MenuPlan = planMenu({
 });
 
 function fakeDb(seed: Record<string, Row[]> = {}) {
-  const calls = { upsert: [] as { table: string; row: Row; onConflict?: string }[], remove: [] as { table: string; match: Row }[] };
+  const calls = { upsert: [] as { table: string; row: Row; onConflict?: string }[], remove: [] as { table: string; match: Row }[], insert: [] as { table: string; rows: Row[] }[], select: [] as { table: string; filter: unknown }[] };
   let failing = false;
   const db: DbPort & { calls: typeof calls; fail(): void } = {
     calls, fail() { failing = true; },
-    async select(table) { if (failing) throw new Error('sin red'); return seed[table] ?? []; },
+    async select(table, filter) { calls.select.push({ table, filter }); if (failing) throw new Error('sin red'); return seed[table] ?? []; },
     async upsert(table, row, onConflict) { calls.upsert.push({ table, row, onConflict }); return row; },
-    async insert() {},
+    async insert(table, rows) { calls.insert.push({ table, rows }); },
     async remove(table, match) { calls.remove.push({ table, match }); },
     async rpc() { return {}; },
   };
@@ -26,7 +26,7 @@ function fakeDb(seed: Record<string, Row[]> = {}) {
 beforeEach(() => clear());
 
 test('sin menú guardado devuelve plan null', async () => {
-  expect(await loadComida(WS, fakeDb())).toEqual({ weekStart: WS, plan: null, checked: [] });
+  expect(await loadComida(WS, fakeDb())).toEqual({ weekStart: WS, plan: null, checked: [], moves: [], plans: [] });
 });
 
 test('devuelve el menú y las casillas marcadas', async () => {
@@ -50,7 +50,7 @@ test('savePlan guarda el menú, conserva las casillas que siguen en la compra y 
   const kept = await savePlan(WS, PLAN, db);
   expect(db.calls.upsert[0]).toEqual({ table: 'meal_plan', onConflict: 'user_id,week_start', row: { week_start: WS, plan: PLAN } });
   expect(kept).toEqual([still]);
-  expect(db.calls.remove).toEqual([{ table: 'shopping_check', match: { week_start: WS, ingredient_id: 'ya_no_esta' } }]);
+  expect(db.calls.remove).toContainEqual({ table: 'shopping_check', match: { week_start: WS, ingredient_id: 'ya_no_esta' } });
 });
 
 test('toggleCheck marca con upsert y desmarca borrando la fila', async () => {
@@ -71,4 +71,35 @@ test('tras guardar un cambio o marcar una casilla, la copia sin red queda al dí
   const c = await loadComida(WS, db);
   expect(c.plan).toEqual(other);
   expect(c.checked).toEqual([PLAN.compra[0].ingredientId, PLAN.compra[1].ingredientId]);
+});
+
+test('carga los movimientos de la despensa y los menús desde la semana del primero', async () => {
+  const db = fakeDb({
+    meal_plan: [{ week_start: WS, plan: PLAN }],
+    pantry_move: [{ ingredient_id: 'arroz', day: '2027-01-02', kind: 'ajuste', qty: '500', week_start: null, at: '2027-01-02T10:00:00Z' }],
+  });
+  const c = await loadComida(WS, db);
+  expect(c.moves).toEqual([{ ingredientId: 'arroz', day: '2027-01-02', kind: 'ajuste', qty: 500, weekStart: null, at: '2027-01-02T10:00:00Z' }]);
+  expect(c.plans).toEqual([PLAN]);
+  expect(db.calls.select).toContainEqual({ table: 'meal_plan', filter: { gte: { week_start: '2026-12-28' } } });
+});
+
+test('marcar con cantidad apunta la compra en la despensa; desmarcar la borra', async () => {
+  const db = fakeDb();
+  await toggleCheck(WS, 'arroz', true, db, { qty: 1000, day: '2027-01-02' });
+  expect(db.calls.insert).toEqual([{ table: 'pantry_move', rows: [{ ingredient_id: 'arroz', day: '2027-01-02', kind: 'compra', qty: 1000, week_start: WS }] }]);
+  await toggleCheck(WS, 'arroz', false, db);
+  expect(db.calls.remove).toContainEqual({ table: 'pantry_move', match: { week_start: WS, ingredient_id: 'arroz', kind: 'compra' } });
+});
+
+test('setStock guarda un ajuste con la cantidad real', async () => {
+  const db = fakeDb();
+  await setStock('aceite', 750, '2027-01-02', db);
+  expect(db.calls.insert).toEqual([{ table: 'pantry_move', rows: [{ ingredient_id: 'aceite', day: '2027-01-02', kind: 'ajuste', qty: 750 }] }]);
+});
+
+test('savePlan borra también la compra apuntada de lo que ya no está en la lista', async () => {
+  const db = fakeDb({ shopping_check: [{ ingredient_id: 'ya_no_esta' }] });
+  await savePlan(WS, PLAN, db);
+  expect(db.calls.remove).toContainEqual({ table: 'pantry_move', match: { week_start: WS, ingredient_id: 'ya_no_esta', kind: 'compra' } });
 });

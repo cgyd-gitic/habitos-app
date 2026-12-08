@@ -1,7 +1,7 @@
 .cm-week { display: flex; align-items: center; justify-content: space-between; font-weight: 600; margin-bottom: 8px; }
 .cm-week .link { font-size: 22px; padding: 2px 12px; background: none; border: 0; cursor: pointer; color: var(--acc-ink); }
-.cm-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: var(--soft); padding: 4px; border-radius: 12px; margin-bottom: 12px; }
-.cm-tabs button { border: 0; background: none; padding: 9px; border-radius: 9px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+.cm-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--soft); padding: 4px; border-radius: 12px; margin-bottom: 12px; }
+.cm-tabs button { border: 0; background: none; padding: 9px 2px; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; }
 .cm-tabs button[aria-selected='true'] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 .cm-dayt { font-size: 16px; font-weight: 700; margin: 0 0 6px; }
 .cm-meal { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eef0ea; font-size: 14px; }
@@ -30,3 +30,10 @@ button.cm-name { text-decoration: underline; text-decoration-color: var(--line);
 .cm-buy span:nth-of-type(1) { flex: 1; }
 .cm-buy.on span:nth-of-type(1) { text-decoration: line-through; color: var(--muted); }
 .cm-buy input { width: 20px; height: 20px; accent-color: var(--acc); }
+.cm-have { display: block; font-size: 12px; color: var(--muted); text-decoration: none; }
+.cm-home { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.6; }
+.cm-stock { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eef0ea; font-size: 14px; }
+.cm-stock:last-child { border-bottom: 0; }
+.cm-stock span:first-child { flex: 1; }
+.cm-stock input { width: 80px; padding: 6px 8px; font-size: 15px; text-align: right; border: 1px solid #d9ddd2; border-radius: 8px; }
+.cm-add { width: 100%; padding: 8px; font-size: 15px; border-radius: 8px; border: 1px solid #d9ddd2; background: #fff; }

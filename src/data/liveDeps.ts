@@ -14,7 +14,7 @@ import type { SemanaDeps, MeTime } from '../semana/SemanaScreen';
 import type { CuerpoDeps } from '../cuerpo/deps';
 import { loadCuerpo, saveMeasure, saveArmMode } from './cuerpoRepo';
 import type { ComidaDeps } from '../comida/deps';
-import { loadComida, savePlan, toggleCheck } from './comidaRepo';
+import { loadComida, savePlan, setStock, toggleCheck } from './comidaRepo';
 import type { HoySource } from '../hoy/HoyContainer';
 import type { AjustesDeps, Person, Settings } from '../ajustes/AjustesScreen';
 import { pushState, subscribe } from '../push/subscribe';
@@ -160,7 +160,8 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string, opts?
         await gen(ws, { menu: false }).catch(() => {});
         return kept;
       },
-      toggleCheck: (ws, id, on) => toggleCheck(ws, id, on, db),
+      toggleCheck: (ws, id, on, purchase) => toggleCheck(ws, id, on, db, purchase),
+      setStock: (id, qty, day) => setStock(id, qty, day, db),
     },
     cuerpo: {
       load: today => loadCuerpo(today, db),
