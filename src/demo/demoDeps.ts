@@ -230,15 +230,15 @@ export const demoEntrenoDeps: EntrenoDeps = {
   async discardStrength(id) { demoStrength = demoStrength.filter(s => s.id !== id); },
 };
 
-// ── Cuerpo (demo): 90 días de peso inventado con una subida suave y dos mediciones inventadas. ──
+// ── Cuerpo (demo): 90 días de peso inventado con una subida suave, dos mediciones y un perfil inventados. ──
 const demoMeasures: Measurement[] = [];
 let demoArmMode: ArmMode | null = null;
 export const demoCuerpoDeps: CuerpoDeps = {
   async load(today) {
     if (!demoMeasures.length) {
       demoMeasures.push(
-        { day: shiftDay(today, -35), waist_cm: 84.5, chest_cm: 99, arm_cm: 35.5, arm_mode: 'contraido', thigh_cm: 57 },
-        { day: shiftDay(today, -12), waist_cm: 84, chest_cm: 100, arm_cm: 36, arm_mode: 'contraido', thigh_cm: 57.5 },
+        { day: shiftDay(today, -35), neck_cm: 38.5, shoulders_cm: 116, waist_cm: 86, chest_cm: 98, arm_cm: 34.5, arm_mode: 'contraido', hip_cm: 97, thigh_cm: 56, calf_cm: 37.5 },
+        { day: shiftDay(today, -12), neck_cm: 39, shoulders_cm: 119, waist_cm: 84, chest_cm: 101, arm_cm: 36, arm_mode: 'contraido', hip_cm: 97.5, thigh_cm: 57.5, calf_cm: 38 },
       );
       demoArmMode = 'contraido';
     }
@@ -247,7 +247,7 @@ export const demoCuerpoDeps: CuerpoDeps = {
       const kg = 76 + k * 0.025 + Math.sin(k * 1.7) * 0.35;
       return { day, weight_kg: k % 4 === 2 ? null : Math.round(kg * 10) / 10, fat_pct: k % 4 === 2 ? null : Math.round((17.5 + Math.cos(k) * 0.4) * 10) / 10 };
     });
-    return { health, measures: [...demoMeasures].sort((a, b) => a.day.localeCompare(b.day)), armMode: demoArmMode };
+    return { health, measures: [...demoMeasures].sort((a, b) => a.day.localeCompare(b.day)), armMode: demoArmMode, profile: { sex: 'm', heightCm: 178 } };
   },
   async saveMeasure(m) {
     const i = demoMeasures.findIndex(x => x.day === m.day);

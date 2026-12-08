@@ -6,6 +6,8 @@ export interface CuerpoData {
   health: { day: string; weight_kg?: number | null; fat_pct?: number | null }[];
   measures: Measurement[];
   armMode: ArmMode | null;
+  /** Sexo y altura de Ajustes, para el maniquí; null si faltan. */
+  profile?: { sex: 'm' | 'f'; heightCm: number } | null;
 }
 
 const HEALTH_DAYS = 120;
@@ -23,11 +25,15 @@ export async function loadCuerpo(today: string, db: DbPort = supabaseDb): Promis
     db.select('body_measure'),
     db.select('settings'),
   ]);
-  const rules = (settings[0]?.rules ?? {}) as { armMode?: ArmMode };
+  const s = settings[0];
+  const rules = (s?.rules ?? {}) as { armMode?: ArmMode };
+  const sex = s?.sex === 'm' || s?.sex === 'f' ? s.sex : null;
+  const heightCm = num(s?.height_cm);
   return {
     health: health.map(h => ({ day: String(h.day), weight_kg: num(h.weight_kg), fat_pct: num(h.fat_pct) })),
     measures: measures.map(toMeasurement).sort((a, b) => a.day.localeCompare(b.day)),
     armMode: rules.armMode ?? null,
+    profile: sex && heightCm ? { sex, heightCm } : null,
   };
 }
 

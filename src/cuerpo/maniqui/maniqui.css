@@ -1,0 +1,11 @@
+.mq-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--soft); border-radius: 12px; padding: 3px; margin-bottom: 8px; }
+.mq-tabs button { font: inherit; font-size: 13px; font-weight: 600; border: 0; border-radius: 10px; padding: 7px 4px; background: transparent; color: var(--muted); cursor: pointer; }
+.mq-tabs button.on { background: #fff; color: inherit; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.mq-date { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; margin-bottom: 8px; }
+.mq-date select { font-size: 16px; border: 1px solid var(--line); border-radius: 10px; padding: 6px; background: #fff; }
+.mq-stage { position: relative; height: 380px; border-radius: 14px; overflow: hidden; background: radial-gradient(ellipse at 50% 35%, #ffffff 0%, #e9ece5 75%); touch-action: none; }
+.mq-stage canvas { display: block; }
+.mq-wait { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
+.mq-legend { font-size: 12px; margin: 6px 0 0; }
+.mq-changes { margin-top: 8px; }
+.mq-changes li { grid-template-columns: 1fr auto; }

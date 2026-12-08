@@ -9,12 +9,14 @@ import { MeasureSheet } from './MeasureSheet';
 import { PhotosCard } from './PhotosCard';
 import { PhotoSheet } from './PhotoSheet';
 import { CompareSheet } from './CompareSheet';
+import { MannequinCard } from './maniqui/MannequinCard';
+import type { Fitter } from './maniqui/fitClient';
 import { madridToday } from './format';
 import './cuerpo.css';
 
 type Open = null | 'measure' | 'photo' | 'compare';
 
-export function CuerpoScreen({ deps, photos, today = madridToday() }: { deps: CuerpoDeps; photos: PhotoStore; today?: string }) {
+export function CuerpoScreen({ deps, photos, today = madridToday(), fitter }: { deps: CuerpoDeps; photos: PhotoStore; today?: string; fitter?: Fitter }) {
   const [data, setData] = useState<CuerpoData | null>(null);
   const [error, setError] = useState('');
   const [sessions, setSessions] = useState<PhotoSession[]>([]);
@@ -55,6 +57,7 @@ export function CuerpoScreen({ deps, photos, today = madridToday() }: { deps: Cu
       <div className="eyebrow">Cuerpo</div>
       <WeightCard health={data.health} today={today} />
       <MeasuresCard measures={data.measures} today={today} onNew={() => setOpen('measure')} />
+      <MannequinCard measures={data.measures} health={data.health} profile={data.profile ?? null} today={today} fitter={fitter} />
       <PhotosCard sessions={sessions} onNew={() => setOpen('photo')} onCompare={() => setOpen('compare')} />
       {open === 'measure' && (
         <MeasureSheet today={today} history={data.measures} armMode={data.armMode}

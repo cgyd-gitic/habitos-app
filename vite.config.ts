@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   resolve: { alias: { '@domain': fileURLToPath(new URL('./supabase/functions/_shared/domain', import.meta.url)) } },
+  worker: { format: 'es' },
   plugins: [
     react(),
     VitePWA({
@@ -13,6 +14,8 @@ export default defineConfig({
       srcDir: 'src',
       filename: 'sw.ts',
       registerType: 'autoUpdate',
+      // El 3D del maniquí no se descarga al instalar: solo al abrir Cuerpo (se guarda al vuelo en sw.ts).
+      injectManifest: { globIgnores: ['**/Viewer3D-*.js', '**/fit.worker-*.js', 'maniqui/**'] },
       injectRegister: 'auto',
       manifest: {
         name: 'Hábitos',

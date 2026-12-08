@@ -5,6 +5,25 @@ declare const self: ServiceWorkerGlobalScope;
 precacheAndRoute(self.__WB_MANIFEST);
 
 self.addEventListener('install', () => self.skipWaiting());
+
+// Maniquí 3D: se guarda al abrir Cuerpo por primera vez. Los JS llevan hash (no cambian); el binario
+// se sirve desde la caché y se refresca en segundo plano.
+const MANIQUI_CACHE = 'maniqui-v1';
+const isManiqui = (url: URL) => url.origin === self.location.origin && (/\/maniqui\//.test(url.pathname) || /\/assets\/(Viewer3D|fit\.worker)-[^/]+\.js$/.test(url.pathname));
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || !isManiqui(url)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(MANIQUI_CACHE);
+    const hit = await cache.match(event.request);
+    const refresh = fetch(event.request).then(r => { if (r.ok) void cache.put(event.request, r.clone()); return r; });
+    if (hit) {
+      if (url.pathname.includes('/maniqui/')) event.waitUntil(refresh.catch(() => undefined));
+      return hit;
+    }
+    return refresh;
+  })());
+});
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 interface PushPayload { title: string; body: string; kind: string; data?: { silent?: boolean; surgery?: boolean; snoozeToken?: string } }

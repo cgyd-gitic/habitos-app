@@ -85,6 +85,7 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
 
 - **Peso:** media de 7 días con el cambio en 4 semanas y la grasa (orientativa). Llega desde Salud con el atajo «Hábitos · Salud»; si no aparece, comprueba que la báscula escribe en Salud y que el atajo incluye peso y grasa.
 - **Medidas:** cada 3 semanas (2–4, en Ajustes) el sábado a las 09:00 sale el aviso «Medidas y fotos»; se quita solo al apuntar medidas. Cada zona explica cómo medir; un salto de más del 8 % pide confirmación. El brazo se mide siempre igual (contraído o relajado, en Ajustes).
+- **Maniquí 3D:** se calcula en el iPhone con tu sexo y altura (Ajustes) y tus medidas: cada perímetro del modelo queda a ±1 cm de lo medido con cinta. Si una zona no llega sin deformar el cuerpo, avisa para que repases la medida. **Comparar** superpone una fecha anterior, translúcida, y lista los cambios por zona. Sin medidas, sale de tu altura y peso. Se descarga (~1,7 MB) la primera vez que abres Cuerpo.
 - **Fotos:** frontal, lateral y espalda. Se guardan **solo en este iPhone** (nunca se suben); si borras la app, se pierden. **Comparar** pone dos fechas lado a lado.
 
 ## Comida
@@ -118,3 +119,4 @@ La app aprende de tus propios datos (últimos 90 días, calculado en el móvil; 
 | `supabase/functions/` | Edge Functions: `ingest-health`, `generate-week`, `push-dispatch`, `snooze` |
 | `supabase/migrations/` | esquema y RLS |
 | `docs/` | guías de los Atajos de Salud y WOD, y de Claude |
+| `tools/build-maniqui.mjs` | prepara `public/maniqui/makehuman.bin` con la malla y los morphs de [MakeHuman](https://github.com/makehumancommunity/makehuman) (licencia CC0) |

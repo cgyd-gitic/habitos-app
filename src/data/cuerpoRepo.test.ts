@@ -39,6 +39,12 @@ test('loadCuerpo: peso desde 120 días antes, medidas ordenadas y modo del brazo
   expect(c.measures.map(m => m.day)).toEqual(['2027-01-01', '2027-01-22']);
   expect(c.measures[0].waist_cm).toBe(85);
   expect(c.armMode).toBe('relajado');
+  expect(c.profile).toBeNull();
+});
+
+test('loadCuerpo: sexo y altura de Ajustes para el maniquí', async () => {
+  const db = fakeDb({ health_daily: [], body_measure: [], settings: [{ sex: 'f', height_cm: 166, rules: {} }] });
+  expect((await loadCuerpo('2027-02-01', db)).profile).toEqual({ sex: 'f', heightCm: 166 });
 });
 
 test('saveArmMode conserva el resto de reglas', async () => {
