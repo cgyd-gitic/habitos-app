@@ -122,6 +122,14 @@ test('compra: agrupada por secciones; marcar llama a toggleCheck', async () => {
   expect(toggle).toHaveBeenCalledWith(WS, first.ingredientId, true, { qty: Math.ceil(first.qty / size - 1e-9) * size, day: '2027-01-04' });
 });
 
+test('compra tras reajustar a mitad de semana: lo explica como compra extra', async () => {
+  const plan = { ...mk(), ajustadoDesde: '2027-01-06' };
+  render(<ComidaScreen deps={deps(plan)} today="2027-01-06" />);
+  await userEvent.click(await screen.findByRole('tab', { name: 'Compra' }));
+  expect(screen.getByRole('heading', { name: 'Compra extra' })).toBeInTheDocument();
+  expect(screen.getByText('El menú se reajustó el miércoles 6. Aquí sale solo lo que falta desde hoy, contando lo que tienes en casa.')).toBeInTheDocument();
+});
+
 test('los avisos del plan salen arriba', async () => {
   const plan = { ...mk(), avisos: ['No caben 2 tuppers en el congelador'] };
   render(<ComidaScreen deps={deps(plan)} today="2027-01-05" />);

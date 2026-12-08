@@ -17,6 +17,7 @@ import type { ComidaDeps } from '../comida/deps';
 import type { PantryMove } from '@domain/pantry.ts';
 import { rationReview, type RationSettings } from '@domain/rationReview.ts';
 import type { MealOut } from '@domain/mealOut.ts';
+import { replanFrom } from '@domain/menuReplan.ts';
 import { DEFAULT_DIET, planMenu, type MenuPlan } from '@domain/menuPlan.ts';
 import { dayInfos } from '@domain/planWeek.ts';
 import type { ArmMode, Measurement } from '@domain/bodyMeasure.ts';
@@ -69,9 +70,19 @@ export const demoSemanaDeps: SemanaDeps = {
       count += planDay(d, acts, w.ctx[d], 78, { wake: '06:15', disconnect: '22:00', workStart: '08:30', workEnd: '18:00', disabled: [] },
         { personsDue: [], meTime: (store.meTime.get(weekStart) ?? []).filter(m => m.day === d), boxToday: false }).length;
     }
-    demoMenus.set(weekStart, demoMenu(weekStart, acts, w.ctx));
-    demoChecks.set(weekStart, new Set());
-    return { count, menu: true };
+    // Como en generate-week: con la semana empezada y menú, se reajusta desde hoy y se conserva lo comprado.
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+    const stored = demoMenus.get(weekStart);
+    const midWeek = !!stored && today >= weekStart && today <= shiftDay(weekStart, 6);
+    if (midWeek) {
+      const days = Array.from({ length: 7 }, (_, i) => shiftDay(weekStart, i)).filter(d => d >= today);
+      const fresh = planMenu({ weekStart, days: dayInfos(days, acts, w.ctx), prefs: DEFAULT_DIET, targets: { proteinG: 140, kcal: 2800 }, history: [], seed: `${weekStart}/${today}`, noBatch: true });
+      demoMenus.set(weekStart, replanFrom(stored!, fresh, today).plan);
+    } else {
+      demoMenus.set(weekStart, demoMenu(weekStart, acts, w.ctx));
+      demoChecks.set(weekStart, new Set());
+    }
+    return { count, menu: true, replanned: midWeek };
   },
   async loadMeTime(weekStart) { return store.meTime.get(weekStart) ?? []; },
   async saveMeTime(weekStart, items) { store.meTime.set(weekStart, items); },

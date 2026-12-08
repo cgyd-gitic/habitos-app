@@ -6,6 +6,7 @@ import { expandBlocks, generationActs, shiftDay } from '../_shared/domain/week.t
 import type { NotifKind } from '../_shared/domain/notifications.ts';
 import { MENU_KINDS, dayInfos, deleteWindow, menuDeleteWindow, menuNotifications, planWeek } from '../_shared/domain/planWeek.ts';
 import { DEFAULT_DIET, adjustedKcal, kcalTarget, planMenu, proteinTarget, type DietPrefs, type MenuPlan } from '../_shared/domain/menuPlan.ts';
+import { replanFrom } from '../_shared/domain/menuReplan.ts';
 import type { RationSettings } from '../_shared/domain/rationReview.ts';
 import { recipeById } from '../_shared/domain/recipes.ts';
 import { bmrKcal, dailyEnergy, recentFatPct } from '../_shared/domain/energy.ts';
@@ -98,10 +99,16 @@ Deno.serve(async (req) => {
   const history = [shiftDay(weekStart, -7), shiftDay(weekStart, -14)].map(w => menuByWeek.get(w)).filter((p): p is MenuPlan => !!p);
   const weekDays = days.slice(0, 7);
   const stored = menuByWeek.get(weekStart) ?? null;
-  const menu: MenuPlan | null = genMenu === false ? stored : planMenu({
-    weekStart, days: dayInfos(weekDays, acts, contexts), prefs, history, seed: weekStart,
-    targets: { proteinG: proteinTarget(menuWeight), kcal: adjustedKcal(kcalTarget(bmr, activeAvg), kcalAdjust) }, kcalAdjust,
-  });
+  const infos = dayInfos(weekDays, acts, contexts);
+  const menuTargets = { proteinG: proteinTarget(menuWeight), kcal: adjustedKcal(kcalTarget(bmr, activeAvg), kcalAdjust) };
+  // Semana ya empezada y con menú: se reajusta desde hoy (lo pasado y el batch cocinado se quedan) y la compra
+  // pasa a ser solo lo que falta. Si no, menú nuevo.
+  const midWeek = genMenu !== false && !!stored && today >= weekStart && today <= shiftDay(weekStart, 6);
+  const menu: MenuPlan | null = genMenu === false ? stored
+    : midWeek ? replanFrom(stored!, planMenu({
+      weekStart, days: infos.filter(d => d.day >= today), prefs, history, seed: `${weekStart}/${today}`, targets: menuTargets, kcalAdjust, noBatch: true,
+    }), today).plan
+    : planMenu({ weekStart, days: infos, prefs, history, seed: weekStart, targets: menuTargets, kcalAdjust });
   if (genMenu !== false && menu) {
     const up = await db.from('meal_plan').upsert({ user_id: userId, week_start: weekStart, plan: menu, generated_at: new Date().toISOString() }, { onConflict: 'user_id,week_start' });
     if (up.error) return json({ error: up.error.message }, 500);
@@ -132,5 +139,5 @@ Deno.serve(async (req) => {
     if (ins.error) return json({ error: ins.error.message }, 500);
   }
   await db.from('week_plan').update({ generated_at: now }).eq('user_id', userId).eq('week_start', weekStart);
-  return json({ count: rows.length, menu: genMenu !== false });
+  return json({ count: rows.length, menu: genMenu !== false, replanned: midWeek });
 });

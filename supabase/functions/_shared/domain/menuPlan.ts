@@ -20,6 +20,10 @@ export interface MenuPlan {
   version: 1; weekStart: string; inputs: MenuInputs; days: MenuDay[];
   batch: { items: BatchItem[]; pasos: string[]; minContigo: number; minSolo: number; destino: string };
   compra: ShoppingItem[]; plantas: number; avisos: string[];
+  /** Tipo de cada día con el que se planificó (para reajustar a mitad de semana). Ausente en planes antiguos. */
+  dayInfo?: DayInfo[];
+  /** Si se reajustó a mitad de semana, desde qué día (la compra pasa a ser solo lo que falta). */
+  ajustadoDesde?: string;
 }
 
 export const SLOT_ORDER: Slot[] = ['pre', 'batido', 'media_manana', 'comida', 'merienda', 'refuerzo', 'cena', 'guardia'];
@@ -214,7 +218,8 @@ export function describeBatch(days: MenuDay[], items: BatchItem[], prefs: DietPr
 
 interface TupperSlot { day: string; slot: Slot; origen: Origen }
 
-export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPrefs; targets: { proteinG: number; kcal: number | null }; kcalAdjust?: number; history: MenuPlan[]; seed: string }): MenuPlan {
+/** `noBatch`: sin cocinar bases (reajuste a mitad de semana): lo que iría en tupper se cocina ese día. */
+export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPrefs; targets: { proteinG: number; kcal: number | null }; kcalAdjust?: number; history: MenuPlan[]; seed: string; noBatch?: boolean }): MenuPlan {
   const r = rng(i.seed);
   const prefs = i.prefs;
   const allowed = allowedRecipes(prefs);
@@ -246,13 +251,13 @@ export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPre
   nevera.slice(prefs.neveraTuppers).forEach(m => { m.origen = 'congelador'; });
   const tupperSlots: TupperSlot[] = skeleton.flatMap(d => d.meals.filter(m => TUPPER.includes(m.origen)).map(m => ({ day: d.info.day, slot: m.slot, origen: m.origen })));
   const frozen = tupperSlots.filter(t => t.origen === 'congelador').length;
-  if (frozen > prefs.congeladorTuppers) avisos.push(`No caben ${frozen - prefs.congeladorTuppers} tuppers en el congelador`);
+  if (!i.noBatch && frozen > prefs.congeladorTuppers) avisos.push(`No caben ${frozen - prefs.congeladorTuppers} tuppers en el congelador`);
 
   // 2. Bases: no repiten la semana anterior; prefieren no repetir la de antes y sumar plantas.
   const prev1 = new Set(i.history[0]?.batch.items.map(b => b.recipeId) ?? []);
   const prev2 = new Set(i.history[1]?.batch.items.map(b => b.recipeId) ?? []);
   const total = tupperSlots.length;
-  const nBases = total === 0 ? 0 : total <= 3 ? 1 : total <= 7 ? 2 : 3;
+  const nBases = i.noBatch || total === 0 ? 0 : total <= 3 ? 1 : total <= 7 ? 2 : 3;
   let pool = shuffle(kind('base').filter(b => !prev1.has(b.id)), r);
   if (pool.length < nBases) pool = shuffle(kind('base'), r);
   pool = [...pool.filter(b => !prev2.has(b.id)), ...pool.filter(b => prev2.has(b.id))];
@@ -403,6 +408,7 @@ export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPre
     compra: buildShopping(menuDays, prefs),
     plantas: countPlants(menuDays, prefs),
     avisos,
+    dayInfo: days,
   };
   return plan;
 }

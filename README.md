@@ -77,7 +77,9 @@ Copia `.env.example` a `.env.local` y rellena los tres valores públicos. **Nunc
 - En cirugía solo hay avisos de agua y comida, silenciosos. Para silenciarlos 4 h usa el botón **Silenciar 4 h** de Hoy (en iPhone los avisos no muestran botones).
 - «Tiempo para ti» está protegido: ningún otro aviso 30 min antes o después.
 - **Bebidas:** «+250 ml» apunta agua; «Otra bebida» apunta café, batido, té… con cantidades aproximadas. Todo lo que no lleva alcohol cuenta para el agua; la cafeína se suma (máx. 400 mg/día).
-- **Suplementos:** en Ajustes, con sugerencias con evidencia; aviso a la hora de cada momento.
+- **Suplementos:** en Ajustes, con sugerencias con evidencia (cada una con «Ver evidencia», el estudio o la guía por DOI); aviso a la hora de cada momento.
+- **Fuerza en un congreso:** si la sesión cae en un congreso, solo lleva ejercicios para su equipamiento: con gimnasio de hotel o mancuernas, mancuernas o sin material; sin nada, peso corporal (silla, cama, mesa). «Cambiar» propone solo opciones de ese material.
+- **Cambios a mitad de semana:** si la semana ya ha empezado y vuelves a pulsar **Generar semana**, el menú no se rehace: se quedan los días pasados, los tuppers cocinados y los días que no cambian; solo cambian los días que pasan a «fuera» o que ahora necesitan comida (con receta fresca). En Compra aparece **Compra extra** con solo lo que falta desde hoy.
 - **Semana sin generar:** aviso el sábado 20:00 y el domingo 12:00 y 20:00 (y el lunes 08:00 si sigue sin generar).
 - Los cambios en Ajustes vuelven a programar los avisos de la semana al momento.
 

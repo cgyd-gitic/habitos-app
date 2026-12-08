@@ -122,7 +122,7 @@ export const patternsRepo = (db: DbPort = supabaseDb) => ({
   },
 });
 
-export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string, opts?: { menu?: boolean }) => Promise<{ count: number; menu?: boolean }> = generateWeek): { semana: SemanaDeps; hoy: HoySource; entreno: EntrenoDeps; ajustes: AjustesDeps; cuerpo: CuerpoDeps; comida: ComidaDeps; send: (op: QueuedOp) => Promise<void> } {
+export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string, opts?: { menu?: boolean }) => Promise<{ count: number; menu?: boolean; replanned?: boolean }> = generateWeek): { semana: SemanaDeps; hoy: HoySource; entreno: EntrenoDeps; ajustes: AjustesDeps; cuerpo: CuerpoDeps; comida: ComidaDeps; send: (op: QueuedOp) => Promise<void> } {
   const send = (op: QueuedOp) => sendOp(op, db);
   return {
     send,

@@ -85,7 +85,7 @@ export function ComidaScreen({ deps, today = madridToday() }: { deps: ComidaDeps
         {plan.avisos.map(a => <p key={a} className="cm-warn">{a}</p>)}
         {tab === 'menu' && <MenuView plan={plan} busy={busy} onOpen={setOpen} onSwapCena={day => swap({ kind: 'cena', day })} />}
         {tab === 'recetas' && <RecipesView plan={plan} busy={busy} onOpen={setOpen} onSwapBase={id => swap({ kind: 'base', recipeId: id })} onSwapCena={day => swap({ kind: 'cena', day })} />}
-        {tab === 'compra' && <ShoppingView items={needs} checked={checked} onToggle={toggle} />}
+        {tab === 'compra' && <ShoppingView items={needs} checked={checked} onToggle={toggle} adjustedFrom={plan?.ajustadoDesde} />}
         {tab === 'despensa' && <PantryView plan={plan} stock={stockAt(moves, plans, today, { outs })} moves={moves} onSet={setStock} />}
         {open && <RecipeSheet meal={open} prefs={plan.inputs.prefs} onClose={() => setOpen(null)} />}
       </>}
