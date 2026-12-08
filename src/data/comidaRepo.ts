@@ -29,10 +29,17 @@ export async function savePlan(weekStart: string, plan: MenuPlan, db: DbPort = s
   const inList = new Set(plan.compra.map(c => c.ingredientId));
   const checks = (await db.select('shopping_check', { eq: { week_start: weekStart } })).map(c => String(c.ingredient_id));
   for (const id of checks.filter(c => !inList.has(c))) await db.remove('shopping_check', { week_start: weekStart, ingredient_id: id });
-  return checks.filter(c => inList.has(c));
+  const kept = checks.filter(c => inList.has(c));
+  await set(cacheKey(weekStart), { weekStart, plan, checked: kept }).catch(() => {});
+  return kept;
 }
 
 export async function toggleCheck(weekStart: string, ingredientId: string, on: boolean, db: DbPort = supabaseDb): Promise<void> {
   if (on) await db.upsert('shopping_check', { week_start: weekStart, ingredient_id: ingredientId }, 'user_id,week_start,ingredient_id');
   else await db.remove('shopping_check', { week_start: weekStart, ingredient_id: ingredientId });
+  const cached = await get<ComidaData>(cacheKey(weekStart)).catch(() => undefined);
+  if (cached) {
+    const checked = cached.checked.filter(c => c !== ingredientId).concat(on ? [ingredientId] : []);
+    await set(cacheKey(weekStart), { ...cached, checked }).catch(() => {});
+  }
 }

@@ -84,8 +84,9 @@ export async function saveTemplate(t: Record<number, Activity[]>, db: DbPort = s
   for (let wd = 1; wd <= 7; wd++) await db.upsert('week_template', { weekday: wd, activities: t[wd] ?? [] }, 'user_id,weekday');
 }
 
-export async function generateWeek(weekStart: string): Promise<{ count: number; menu?: boolean }> {
-  const { data, error } = await getSupabase().functions.invoke('generate-week', { body: { weekStart } });
+/** Genera los avisos de la semana y, salvo `menu: false`, rehace también el menú. */
+export async function generateWeek(weekStart: string, opts: { menu?: boolean } = {}): Promise<{ count: number; menu?: boolean }> {
+  const { data, error } = await getSupabase().functions.invoke('generate-week', { body: { weekStart, menu: opts.menu ?? true } });
   if (error) throw new Error(error.message);
   return data as { count: number; menu?: boolean };
 }

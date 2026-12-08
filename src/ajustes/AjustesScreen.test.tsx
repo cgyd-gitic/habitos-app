@@ -203,6 +203,11 @@ test('Comida: «Sin lactosa», pescado «Nunca» y capacidad de nevera', async (
   expect((screen.getByLabelText('Tuppers en el congelador') as HTMLSelectElement).value).toBe('6');
 });
 
+test('Comida explica que los cambios se aplican al generar la semana', async () => {
+  renderAjustes();
+  expect(await screen.findByText('Los cambios se aplican la próxima vez que pulses Generar semana.')).toBeInTheDocument();
+});
+
 test('aparece el interruptor «Pasar tupper al frigorífico»', async () => {
   renderAjustes();
   expect(await screen.findByRole('switch', { name: 'Pasar tupper al frigorífico' })).toBeInTheDocument();

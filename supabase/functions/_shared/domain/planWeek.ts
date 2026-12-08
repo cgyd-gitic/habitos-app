@@ -85,11 +85,14 @@ export function menuNotifications(plan: MenuPlan, recipeName: (id: string) => st
     });
   }
   plan.days.forEach(d => {
-    const frozen = d.meals.find(m => m.origen === 'congelador' && m.recipeId);
-    if (!frozen) return;
+    const frozen = d.meals.filter(m => m.origen === 'congelador' && m.recipeId);
+    if (!frozen.length) return;
+    const names = frozen.map(m => recipeName(m.recipeId!)).join(' y ');
+    const one = frozen.length === 1;
     out.push({
       kind: 'descongelar', fireAt: madridToUtc(shiftDay(d.day, -1), '21:00'),
-      title: 'Pasa el tupper al frigorífico', body: `Mañana comes ${recipeName(frozen.recipeId!)}. Sácalo del congelador.`,
+      title: one ? 'Pasa el tupper al frigorífico' : `Pasa ${frozen.length} tuppers al frigorífico`,
+      body: `Mañana comes ${names}. ${one ? 'Sácalo' : 'Sácalos'} del congelador.`,
       data: { url: '#/comida' },
     });
   });

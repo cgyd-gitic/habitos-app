@@ -60,3 +60,15 @@ test('toggleCheck marca con upsert y desmarca borrando la fila', async () => {
   await toggleCheck(WS, 'arroz', false, db);
   expect(db.calls.remove[0]).toEqual({ table: 'shopping_check', match: { week_start: WS, ingredient_id: 'arroz' } });
 });
+
+test('tras guardar un cambio o marcar una casilla, la copia sin red queda al día', async () => {
+  const other = { ...PLAN, plantas: PLAN.plantas + 1 };
+  const db = fakeDb({ meal_plan: [{ week_start: WS, plan: PLAN }], shopping_check: [{ ingredient_id: PLAN.compra[0].ingredientId }] });
+  await loadComida(WS, db);
+  await savePlan(WS, other, db);
+  await toggleCheck(WS, PLAN.compra[1].ingredientId, true, db);
+  db.fail();
+  const c = await loadComida(WS, db);
+  expect(c.plan).toEqual(other);
+  expect(c.checked).toEqual([PLAN.compra[0].ingredientId, PLAN.compra[1].ingredientId]);
+});

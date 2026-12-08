@@ -64,7 +64,22 @@ test('aceptar un movimiento en Hoy vuelve a generar los avisos de esa semana', a
   const deps = liveDeps(fakeDb(), gen);
   const raw = { day: '2026-12-09', week: { plan: null, activities: [], blocks: [], contexts: {} }, template: {}, healthDays: [], workouts: [], waterLogs: [], persons: [], contacts: [], meTime: [], fallbackWeightKg: 75 };
   await deps.hoy.acceptMove(raw, { kind: 'unplanned', workout: { start_at: '2026-12-09T17:00:00Z', end_at: '2026-12-09T18:00:00Z', type: 'HIIT' } } as never);
-  expect(gen).toHaveBeenCalledWith('2026-12-07');
+  expect(gen).toHaveBeenCalledWith('2026-12-07', { menu: false });
+});
+
+test('Ajustes regenera los avisos sin rehacer el menú', async () => {
+  const { liveDeps } = await import('./liveDeps');
+  const gen = vi.fn(async () => ({ count: 0 }));
+  await liveDeps(fakeDb(), gen).ajustes.regenerate!();
+  expect(gen).toHaveBeenCalledWith(expect.any(String), { menu: false });
+});
+
+test('guardar un cambio de menú rehace sus avisos sin regenerar el menú', async () => {
+  const { liveDeps } = await import('./liveDeps');
+  const gen = vi.fn(async () => ({ count: 0 }));
+  const plan = { compra: [] } as never;
+  await liveDeps(fakeDb(), gen).comida.savePlan('2027-01-04', plan);
+  expect(gen).toHaveBeenCalledWith('2027-01-04', { menu: false });
 });
 
 test('el repaso carga la semana y sus datos de Salud', async () => {

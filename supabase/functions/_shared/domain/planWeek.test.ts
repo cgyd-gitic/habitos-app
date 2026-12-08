@@ -92,6 +92,17 @@ test('menuNotifications: batch el domingo anterior y «descongelar» la víspera
   expect(t.body).toBe(`Mañana comes Receta ${jueves.recipeId}. Sácalo del congelador.`);
 });
 
+test('menuNotifications: con dos tuppers congelados el mismo día, el aviso nombra los dos', () => {
+  const acts = menuWeek.slice(0, 5).map(d => mkAct(d, 'trabajo'));
+  const plan = planMenu({ weekStart: '2026-12-14', days: dayInfos(menuWeek, acts, {}), prefs: DEFAULT_DIET, targets: { proteinG: 145, kcal: null }, history: [], seed: 'x' });
+  const jueves = plan.days.find(d => d.day === '2026-12-17')!;
+  jueves.meals = jueves.meals.map(m => (m.slot === 'cena' ? { ...m, recipeId: 'chili_ternera', origen: 'congelador' } : m));
+  const comida = jueves.meals.find(m => m.slot === 'comida')!;
+  const t = menuNotifications(plan, id => `Receta ${id}`).find(x => x.kind === 'descongelar')!;
+  expect(t.title).toBe('Pasa 2 tuppers al frigorífico');
+  expect(t.body).toBe(`Mañana comes Receta ${comida.recipeId} y Receta chili_ternera. Sácalos del congelador.`);
+});
+
 test('menuNotifications: sin tuppers no hay batch', () => {
   const plan = planMenu({ weekStart: '2026-12-14', days: dayInfos(menuWeek, [], {}), prefs: DEFAULT_DIET, targets: { proteinG: 145, kcal: null }, history: [], seed: 'x' });
   expect(menuNotifications(plan, id => id)).toEqual([]);

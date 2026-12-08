@@ -112,7 +112,7 @@ export const patternsRepo = (db: DbPort = supabaseDb) => ({
   },
 });
 
-export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Promise<{ count: number; menu?: boolean }> = generateWeek): { semana: SemanaDeps; hoy: HoySource; entreno: EntrenoDeps; ajustes: AjustesDeps; cuerpo: CuerpoDeps; comida: ComidaDeps; send: (op: QueuedOp) => Promise<void> } {
+export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string, opts?: { menu?: boolean }) => Promise<{ count: number; menu?: boolean }> = generateWeek): { semana: SemanaDeps; hoy: HoySource; entreno: EntrenoDeps; ajustes: AjustesDeps; cuerpo: CuerpoDeps; comida: ComidaDeps; send: (op: QueuedOp) => Promise<void> } {
   const send = (op: QueuedOp) => sendOp(op, db);
   return {
     send,
@@ -121,14 +121,14 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Pr
       loadTemplate: () => loadTemplate(db),
       saveWeek: (ws, acts, ctx) => saveWeek(ws, acts, ctx, db),
       saveSpecialDays: (ws, blocks, ctx) => saveSpecialDays(ws, blocks, ctx, db),
-      generateWeek: gen,
+      generateWeek: ws => gen(ws),
       ...meTimeRepo(db),
       ...reviewRepo(db),
       ...patternsRepo(db),
     },
     hoy: {
       loadRaw: day => loadHoyRaw(day, db),
-      async acceptMove(raw, m) { await acceptMove(raw, m, db); await gen(weekStartOf(raw.day)); },
+      async acceptMove(raw, m) { await acceptMove(raw, m, db); await gen(weekStartOf(raw.day), { menu: false }); },
       addDrink: (day, id) => addDrink(day, id, send),
       markSupplement: (day, id) => addSupplementTaken(day, id, send),
       async markContacted(personId) {
@@ -151,7 +151,12 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Pr
     },
     comida: {
       load: ws => loadComida(ws, db),
-      savePlan: (ws, plan) => savePlan(ws, plan, db),
+      async savePlan(ws, plan) {
+        const kept = await savePlan(ws, plan, db);
+        // Rehace los avisos del menú (batch y descongelar) con el plan guardado; si falla, el menú ya está guardado.
+        await gen(ws, { menu: false }).catch(() => {});
+        return kept;
+      },
       toggleCheck: (ws, id, on) => toggleCheck(ws, id, on, db),
     },
     cuerpo: {
@@ -169,7 +174,7 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Pr
     },
     ajustes: {
       ...ajustesRepo(db), pushState, subscribe,
-      async regenerate() { await gen(weekStartOf(format(new Date(), 'yyyy-MM-dd'))); },
+      async regenerate() { await gen(weekStartOf(format(new Date(), 'yyyy-MM-dd')), { menu: false }); },
       async setPassword(pw) {
         const { error } = await getSupabase().auth.updateUser({ password: pw });
         if (error) throw new Error(error.message);

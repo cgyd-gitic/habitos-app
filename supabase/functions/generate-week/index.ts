@@ -23,7 +23,8 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const userId = await userFromRequest(req);
   if (!userId) return json({ error: 'unauthorized' }, 401);
-  const { weekStart } = await req.json().catch(() => ({}));
+  // menu: false (Ajustes, Hoy, un cambio hecho a mano) rehace los avisos con el menú guardado sin generar otro.
+  const { weekStart, menu: genMenu = true } = await req.json().catch(() => ({}));
   if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart ?? '')) return json({ error: 'weekStart' }, 400);
 
   const db = admin();
@@ -44,7 +45,7 @@ Deno.serve(async (req) => {
     q(db.from('me_time').select('*').eq('user_id', userId).gte('day', weekStart).lte('day', shiftDay(nextStart, 6))),
     q(db.from('supplement').select('*').eq('user_id', userId).eq('active', true)),
     q(db.from('body_measure').select('day').eq('user_id', userId).order('day', { ascending: false }).limit(1)),
-    q(db.from('meal_plan').select('week_start, plan').eq('user_id', userId).in('week_start', [shiftDay(weekStart, -7), shiftDay(weekStart, -14)])),
+    q(db.from('meal_plan').select('week_start, plan').eq('user_id', userId).in('week_start', [weekStart, shiftDay(weekStart, -7), shiftDay(weekStart, -14)])),
     q(db.from('health_daily').select('day, weight_kg, active_kcal, steps').eq('user_id', userId).gte('day', shiftDay(today, -14)).lte('day', today)),
   ]);
 
@@ -90,34 +91,38 @@ Deno.serve(async (req) => {
   const stepsAvg = health14.map(h => Number(h.steps)).filter(v => v > 0);
   const activeAvg = actives.length ? actives.reduce((a, b) => a + b, 0) / actives.length
     : stepsAvg.length ? (dailyEnergy({ bmr, steps: stepsAvg.reduce((a, b) => a + b, 0) / stepsAvg.length, weightKg: menuWeight })?.active ?? null) : null;
-  const history = (menuRows as { week_start: string; plan: MenuPlan }[]).sort((a, b) => b.week_start.localeCompare(a.week_start)).map(r => r.plan);
+  const menuByWeek = new Map((menuRows as { week_start: string; plan: MenuPlan }[]).map(r => [r.week_start, r.plan]));
+  const history = [shiftDay(weekStart, -7), shiftDay(weekStart, -14)].map(w => menuByWeek.get(w)).filter((p): p is MenuPlan => !!p);
   const weekDays = days.slice(0, 7);
-  const menu = planMenu({
+  const stored = menuByWeek.get(weekStart) ?? null;
+  const menu: MenuPlan | null = genMenu === false ? stored : planMenu({
     weekStart, days: dayInfos(weekDays, acts, contexts), prefs, history, seed: weekStart,
     targets: { proteinG: proteinTarget(menuWeight), kcal: kcalTarget(bmr, activeAvg) },
   });
-  const up = await db.from('meal_plan').upsert({ user_id: userId, week_start: weekStart, plan: menu, generated_at: new Date().toISOString() }, { onConflict: 'user_id,week_start' });
-  if (up.error) return json({ error: up.error.message }, 500);
-  const keep = menu.compra.map(c => `"${c.ingredientId}"`).join(',');
-  const chk = keep
-    ? await db.from('shopping_check').delete().eq('user_id', userId).eq('week_start', weekStart).not('ingredient_id', 'in', `(${keep})`)
-    : await db.from('shopping_check').delete().eq('user_id', userId).eq('week_start', weekStart);
-  if (chk.error) return json({ error: chk.error.message }, 500);
+  if (genMenu !== false && menu) {
+    const up = await db.from('meal_plan').upsert({ user_id: userId, week_start: weekStart, plan: menu, generated_at: new Date().toISOString() }, { onConflict: 'user_id,week_start' });
+    if (up.error) return json({ error: up.error.message }, 500);
+    const keep = menu.compra.map(c => `"${c.ingredientId}"`).join(',');
+    const chk = keep
+      ? await db.from('shopping_check').delete().eq('user_id', userId).eq('week_start', weekStart).not('ingredient_id', 'in', `(${keep})`)
+      : await db.from('shopping_check').delete().eq('user_id', userId).eq('week_start', weekStart);
+    if (chk.error) return json({ error: chk.error.message }, 500);
+  }
 
   const { from, to } = deleteWindow(days);
   const menuKinds = `(${MENU_KINDS.join(',')})`;
   const del = await db.from('scheduled_notification').delete().eq('user_id', userId).eq('status', 'pending').gte('fire_at', from).lt('fire_at', to).not('kind', 'in', menuKinds);
   if (del.error) return json({ error: del.error.message }, 500);
   const mw = menuDeleteWindow(weekStart);
-  const delMenu = await db.from('scheduled_notification').delete().eq('user_id', userId).eq('status', 'pending').gte('fire_at', mw.from).lt('fire_at', mw.to).in('kind', [...MENU_KINDS]);
+  const delMenu = !menu ? { error: null } : await db.from('scheduled_notification').delete().eq('user_id', userId).eq('status', 'pending').gte('fire_at', mw.from).lt('fire_at', mw.to).in('kind', [...MENU_KINDS]);
   if (delMenu.error) return json({ error: delMenu.error.message }, 500);
   const now = new Date().toISOString();
-  const menuNotifs = menuNotifications(menu, id => recipeById(id)?.nombre ?? id).filter(n => !settings.disabled.includes(n.kind));
+  const menuNotifs = !menu ? [] : menuNotifications(menu, id => recipeById(id)?.nombre ?? id).filter(n => !settings.disabled.includes(n.kind));
   const rows = [...planned, ...menuNotifs].filter(n => n.fireAt > now).map(n => ({ user_id: userId, fire_at: n.fireAt, kind: n.kind, title: n.title, body: n.body, data: n.data ?? {} }));
   if (rows.length) {
     const ins = await db.from('scheduled_notification').upsert(rows, { onConflict: 'user_id,fire_at,kind', ignoreDuplicates: true });
     if (ins.error) return json({ error: ins.error.message }, 500);
   }
   await db.from('week_plan').update({ generated_at: now }).eq('user_id', userId).eq('week_start', weekStart);
-  return json({ count: rows.length, menu: true });
+  return json({ count: rows.length, menu: genMenu !== false });
 });

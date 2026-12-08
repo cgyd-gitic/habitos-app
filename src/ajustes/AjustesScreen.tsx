@@ -304,6 +304,7 @@ function DietCard({ diet, onChange }: { diet: DietPrefs; onChange: (d: DietPrefs
     onChange({ ...diet, exclusiones: diet.exclusiones.includes(tag) ? diet.exclusiones.filter(t => t !== tag) : [...diet.exclusiones, tag] });
   return (
     <div className="card">
+      <p className="muted">Los cambios se aplican la próxima vez que pulses Generar semana.</p>
       <p className="muted">Alimentos que no deben aparecer nunca en el menú:</p>
       <div className="chips diet-chips">
         {DIET_TAGS.map(t => (
