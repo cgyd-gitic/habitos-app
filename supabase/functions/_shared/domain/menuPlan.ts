@@ -7,21 +7,22 @@ export type DayKind = DayType;
 export interface DayInfo { day: string; kind: DayKind; earlyBox: boolean }
 export interface DietPrefs { exclusiones: Tag[]; sinLactosa: boolean; pescadoCadaSemanas: 0 | 1 | 2 | 3; neveraTuppers: number; congeladorTuppers: number }
 export const DEFAULT_DIET: DietPrefs = { exclusiones: [], sinLactosa: false, pescadoCadaSemanas: 2, neveraTuppers: 4, congeladorTuppers: 6 };
-export type Slot = 'pre' | 'batido' | 'media_manana' | 'comida' | 'merienda' | 'cena' | 'guardia';
+export type Slot = 'pre' | 'batido' | 'media_manana' | 'comida' | 'merienda' | 'refuerzo' | 'cena' | 'guardia';
 export type Origen = 'nevera' | 'congelador' | 'fresco' | 'sin_cocinar' | 'fuera';
 /** aceiteG: aceite de oliva añadido a la ración para acercarse a las kcal. */
 export interface Meal { slot: Slot; recipeId?: string; variationId?: string; factor: number; hidratoFactor?: number; aceiteG?: number; origen: Origen; proteinG: number; kcal: number }
 export interface MenuDay { day: string; meals: Meal[] }
 export interface BatchItem { recipeId: string; variationId: string; tuppers: number; days: string[] }
 export interface ShoppingItem { ingredientId: string; nombre: string; section: Section; qty: number; unit: 'g' | 'ud'; label: string }
-export interface MenuInputs { prefs: DietPrefs; targets: { proteinG: number; kcal: number | null }; prevBases: string[]; lastFishWeek: string | null }
+/** kcalAdjust: lo que la revisión de raciones sumó al objetivo (ya incluido en targets.kcal). */
+export interface MenuInputs { prefs: DietPrefs; targets: { proteinG: number; kcal: number | null }; kcalAdjust?: number; prevBases: string[]; lastFishWeek: string | null }
 export interface MenuPlan {
   version: 1; weekStart: string; inputs: MenuInputs; days: MenuDay[];
   batch: { items: BatchItem[]; pasos: string[]; minContigo: number; minSolo: number; destino: string };
   compra: ShoppingItem[]; plantas: number; avisos: string[];
 }
 
-export const SLOT_ORDER: Slot[] = ['pre', 'batido', 'media_manana', 'comida', 'merienda', 'cena', 'guardia'];
+export const SLOT_ORDER: Slot[] = ['pre', 'batido', 'media_manana', 'comida', 'merienda', 'refuerzo', 'cena', 'guardia'];
 const SECTION_ORDER: Section[] = ['proteina', 'hidratos', 'verdura_congelada', 'fruta', 'lacteos', 'despensa'];
 const DAY_LETTER = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const COMIDA_SHARE = 0.4, CENA_SHARE = 0.35;
@@ -43,6 +44,7 @@ function shuffle<T>(xs: T[], r: () => number): T[] {
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 /** Comidas cuya ración de hidratos se ajusta a las kcal; el pre (antes de entrenar) y la guardia se quedan fijos. */
 const ENERGY_SLOTS: Slot[] = ['comida', 'cena', 'batido', 'media_manana', 'merienda'];
+const REFUERZO_MIN_GAP = 200;
 const HIDRATO_MAX = 1.6;
 /** Aceite extra por comida o cena, en g (20 g ≈ 180 kcal: dos cucharadas). */
 const ACEITE_MAX = 20;
@@ -118,6 +120,9 @@ export function kcalTarget(bmr: number | null, activeAvg: number | null): number
   if (!bmr) return null;
   return Math.round(((bmr * 1.1 + (activeAvg ?? 0)) * 1.1) / 50) * 50;
 }
+
+/** Objetivo con el ajuste de la revisión de raciones. */
+export const adjustedKcal = (base: number | null, adjust: number | undefined): number | null => (base == null ? null : base + (adjust ?? 0));
 
 /** Factor del ingrediente principal para acercar la proteína de una ración al objetivo, redondeado a 10 g o media unidad. */
 function proteinFactor(r: Recipe, variationId: string | undefined, targetG: number): number {
@@ -209,7 +214,7 @@ export function describeBatch(days: MenuDay[], items: BatchItem[], prefs: DietPr
 
 interface TupperSlot { day: string; slot: Slot; origen: Origen }
 
-export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPrefs; targets: { proteinG: number; kcal: number | null }; history: MenuPlan[]; seed: string }): MenuPlan {
+export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPrefs; targets: { proteinG: number; kcal: number | null }; kcalAdjust?: number; history: MenuPlan[]; seed: string }): MenuPlan {
   const r = rng(i.seed);
   const prefs = i.prefs;
   const allowed = allowedRecipes(prefs);
@@ -361,11 +366,35 @@ export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPre
     }
   }
 
+  // 6. Si aún falta, un refuerzo (~450–500 kcal) los días con menos kcal; y si ni así llega, se avisa.
+  if (i.targets.kcal) {
+    const target = i.targets.kcal;
+    const nDays = Math.max(1, menuDays.length);
+    const dayK = (d: MenuDay) => d.meals.reduce((a, m) => a + m.kcal, 0);
+    const avg = () => menuDays.reduce((s, d) => s + dayK(d), 0) / nDays;
+    const refuerzos = shuffle(kind('refuerzo'), r).map(x => estimate({ slot: 'refuerzo', origen: 'sin_cocinar', recipeId: x.id, factor: 1, proteinG: 0, kcal: 0 }, prefs));
+    const gap = target - avg();
+    if (gap > REFUERZO_MIN_GAP && refuerzos.length) {
+      const perRef = refuerzos.reduce((s, m) => s + m.kcal, 0) / refuerzos.length;
+      const n = Math.min(nDays, Math.max(1, Math.round((gap * nDays) / perRef)));
+      const pick = new Set([...menuDays].sort((a, b) => dayK(a) - dayK(b) || a.day.localeCompare(b.day)).slice(0, n).map(d => d.day));
+      let k = 0;
+      menuDays = menuDays.map(d => (pick.has(d.day)
+        ? { day: d.day, meals: [...d.meals, refuerzos[k++ % refuerzos.length]].sort((a, b) => SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot)) }
+        : d));
+    }
+    const short = target - avg();
+    if (short > 150) {
+      const reach = Math.round(avg() / 50) * 50;
+      avisos.push(`El menú se queda en ~${reach >= 1000 ? `${Math.floor(reach / 1000)}.${String(reach % 1000).padStart(3, '0')}` : reach} kcal de media, ${Math.round(short / 50) * 50} por debajo del objetivo.`);
+    }
+  }
+
   const items = [...batchMap.values()];
   const plan: MenuPlan = {
     version: 1, weekStart: i.weekStart,
     inputs: {
-      prefs, targets: i.targets,
+      prefs, targets: i.targets, ...(i.kcalAdjust ? { kcalAdjust: i.kcalAdjust } : {}),
       prevBases: [...new Set([...prev1, ...prev2])],
       lastFishWeek: fishDay ? i.weekStart : (i.history.find(planHasFish)?.weekStart ?? null),
     },

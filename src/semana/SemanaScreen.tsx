@@ -7,6 +7,8 @@ import { applyBlocks, expandBlocks, expandCongress, buildWeek, ownBlocksOf, shif
 import type { LoadedWeek, WeekPlanRow } from '../data/weekRepo';
 import { DayRow } from './DayRow';
 import { ReviewCard } from './ReviewCard';
+import { RationCard } from './RationCard';
+import type { RationSettings, RationState } from '@domain/rationReview.ts';
 import { weekRange } from './weekRange';
 import type { WeeklyReview } from '@domain/weeklyReview.ts';
 import { Tray, TRAY, type TrayItem } from './Tray';
@@ -27,6 +29,9 @@ export interface SemanaDeps {
   saveMeTime?(weekStart: string, items: MeTime[]): Promise<void>;
   /** Repaso de la semana anterior a la que se planifica. */
   loadReview?(weekStart: string, until?: string): Promise<WeeklyReview>;
+  /** Revisión de raciones por el ritmo de peso. */
+  loadRation?(today: string): Promise<RationState>;
+  saveRation?(r: RationSettings): Promise<void>;
   /** Patrones personales de los últimos 90 días. */
   loadPatterns?(today: string): Promise<PatternsSummary>;
 }
@@ -79,13 +84,15 @@ export function SemanaScreen({ weekStart: initialWeek, today = madridToday(), de
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState<WeeklyReview | null>(null);
   const [patterns, setPatterns] = useState<PatternsSummary | null>(null);
+  const [ration, setRation] = useState<RationState | null>(null);
 
   useEffect(() => {
     let alive = true;
-    setReview(null); setPatterns(null);
+    setReview(null); setPatterns(null); setRation(null);
     if (!generable) return;
     // Repaso de la semana en curso, hasta hoy: se ve en ella y al planificar la siguiente.
     if (weekStart === thisMonday || weekStart === shiftDay(thisMonday, 7)) deps.loadReview?.(thisMonday, today).then(r => { if (alive) setReview(r); }).catch(() => undefined);
+    if (weekStart === thisMonday || weekStart === shiftDay(thisMonday, 7)) deps.loadRation?.(today).then(r => { if (alive) setRation(r); }).catch(() => undefined);
     deps.loadPatterns?.(today).then(p => { if (alive) setPatterns(p); }).catch(() => undefined);
     return () => { alive = false; };
   }, [weekStart, generable, today, thisMonday, deps]);
@@ -219,6 +226,7 @@ export function SemanaScreen({ weekStart: initialWeek, today = madridToday(), de
       <h1 className="title">Tu semana.</h1>
       {!generable && <p className="t muted far-note">Solo días especiales. El sábado anterior la generas con tu plantilla de ese momento.</p>}
       {review && <ReviewCard r={review} range={weekRange(thisMonday)} />}
+      {ration && deps.saveRation && <RationCard state={ration} today={today} onSave={deps.saveRation} />}
       {patterns && <PatternsCard p={patterns} />}
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
         <div className="card week">

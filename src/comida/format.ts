@@ -5,7 +5,7 @@ import { recipeById } from '@domain/recipes.ts';
 import type { Section } from '@domain/recipes.ts';
 
 export const SLOT_LABEL: Record<Slot, string> = {
-  pre: 'Pre', batido: 'Batido', media_manana: 'Media mañana', comida: 'Comida', merienda: 'Merienda', cena: 'Cena', guardia: 'Guardia',
+  pre: 'Pre', batido: 'Batido', media_manana: 'Media mañana', comida: 'Comida', merienda: 'Merienda', refuerzo: 'Refuerzo', cena: 'Cena', guardia: 'Guardia',
 };
 export const ORIGEN_LABEL: Partial<Record<Origen, string>> = { nevera: 'nevera', congelador: 'congelador', fresco: 'fresco', fuera: 'fuera' };
 export const SECTION_LABEL: Record<Section, string> = {

@@ -14,7 +14,7 @@ export interface Ingredient {
 }
 /** principal: se escala para la proteína. hidrato: se escala para acercarse a las kcal. opcional: si está excluido se quita y la receta sigue. */
 export interface RecipeItem { ingredientId: string; qty: number; principal?: true; hidrato?: true; opcional?: true }
-export type RecipeKind = 'base' | 'cena' | 'comida_finde' | 'snack' | 'batido' | 'pre';
+export type RecipeKind = 'base' | 'cena' | 'comida_finde' | 'snack' | 'batido' | 'pre' | 'refuerzo';
 export interface Variation { id: string; nombre: string; extra: RecipeItem[]; paso: string }
 export interface Recipe {
   id: string; nombre: string; kind: RecipeKind;
@@ -357,7 +357,7 @@ const FINDE: Recipe[] = [
     ['Cuece el arroz.', 'Dora el pavo con el aceite 5 min.', 'Añade tomate, alubias y comino; 10 min.']),
 ];
 
-const simple = (id: string, nombre: string, kind: 'snack' | 'batido' | 'pre', items: RecipeItem[], pasos: string[], guardia = false): Recipe =>
+const simple = (id: string, nombre: string, kind: 'snack' | 'batido' | 'pre' | 'refuerzo', items: RecipeItem[], pasos: string[], guardia = false): Recipe =>
   ({ id, nombre, kind, aparato: 'ninguno', minContigo: 3, minSolo: 0, items, pasos, congelable: false, noCongelableMotivo: 'Sin cocinar.', aptoTupper: false, ...(guardia ? { guardia: true } : {}) });
 
 const SNACKS: Recipe[] = [
@@ -385,7 +385,20 @@ const PRES: Recipe[] = [
   simple('pre_tortitas_miel', 'Tortitas de arroz con miel', 'pre', [it('tortitas_arroz', 15), it('miel', 8)], ['Saca dos tortitas.', 'Un hilo de miel.', 'Tómalo 20–30 min antes de entrenar.']),
 ];
 
-export const RECIPES: Recipe[] = [...BASES, ...CENAS, ...FINDE, ...SNACKS, BATIDO, ...PRES];
+/** Refuerzo: solo cuando el menú no llega a las kcal del objetivo; unas 450–500 kcal. */
+const REFUERZOS: Recipe[] = [
+  simple('refuerzo_batido', 'Batido de refuerzo: leche, avena, plátano y crema de cacahuete', 'refuerzo',
+    [it('leche', 250), it('avena', 50), it('platano', 1), it('crema_cacahuete', 15, 'opcional')],
+    ['Pon en la batidora la leche, la avena, el plátano y la crema de cacahuete si la lleva.', 'Bate 30 segundos.', 'Tómalo cuando mejor te venga: a media tarde o de recena.']),
+  simple('refuerzo_tostadas', 'Tostadas con crema de cacahuete, plátano y miel', 'refuerzo',
+    [it('pan_integral', 80), it('crema_cacahuete', 20), it('platano', 1), it('miel', 10)],
+    ['Tuesta el pan.', 'Unta la crema de cacahuete y pon el plátano en rodajas.', 'Un hilo de miel por encima.']),
+  simple('refuerzo_arroz_leche', 'Arroz con leche exprés con canela', 'refuerzo',
+    [it('arroz', 50), it('leche', 300), it('miel', 15), it('canela', 1)],
+    ['Cuece el arroz en la leche a fuego suave 20 min, removiendo de vez en cuando.', 'Endulza con la miel y espolvorea canela.', 'Aguanta 2 días en la nevera.']),
+];
+
+export const RECIPES: Recipe[] = [...BASES, ...CENAS, ...FINDE, ...SNACKS, BATIDO, ...PRES, ...REFUERZOS];
 const byRecipe = new Map(RECIPES.map(r => [r.id, r]));
 export const recipeById = (id: string): Recipe | undefined => byRecipe.get(id);
 

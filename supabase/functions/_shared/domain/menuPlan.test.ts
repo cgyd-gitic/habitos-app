@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DIET, allowedRecipes, buildShopping, countPlants, kcalTarget, mealItems, planMenu, proteinTarget, swapRecipe, type DayInfo, type DietPrefs, type MenuPlan } from './menuPlan';
+import { DEFAULT_DIET, adjustedKcal, allowedRecipes, buildShopping, countPlants, kcalTarget, mealItems, planMenu, proteinTarget, swapRecipe, type DayInfo, type DietPrefs, type MenuPlan } from './menuPlan';
 import { ingredientById, recipeById } from './recipes';
 
 const WS = '2027-01-04'; // lunes
@@ -187,6 +187,45 @@ describe('planMenu', () => {
       expect(m.aceiteG ?? 0).toBeLessThanOrEqual(20);
       if (m.aceiteG) expect(['comida', 'cena']).toContain(m.slot);
     });
+  });
+
+  it('kcal: si hidratos y aceite no bastan, añade un refuerzo los días que hace falta', () => {
+    for (const seed of ['a', 'b', 'c', 'd']) {
+      for (const kcal of [3500, 3600]) {
+        const p = plan({ seed, targets: { proteinG: 145, kcal } });
+        const refuerzos = p.days.flatMap(d => d.meals.filter(m => m.slot === 'refuerzo'));
+        expect(refuerzos.length, `${seed} ${kcal}`).toBeGreaterThan(0);
+        p.days.forEach(d => expect(d.meals.filter(m => m.slot === 'refuerzo').length).toBeLessThanOrEqual(1));
+        refuerzos.forEach(m => expect(recipeById(m.recipeId!)!.kind).toBe('refuerzo'));
+        expect(avgKcal(p), `${seed} ${kcal}`).toBeGreaterThanOrEqual(kcal * 0.93);
+      }
+    }
+  });
+
+  it('kcal: sin hueco no hay refuerzo', () => {
+    for (const kcal of [2500, 2900, 3200]) expect(plan({ targets: { proteinG: 145, kcal } }).days.flatMap(d => d.meals).some(m => m.slot === 'refuerzo')).toBe(false);
+  });
+
+  it('kcal: si ni con refuerzo llega, lo avisa con la media que alcanza', () => {
+    const p = plan({ targets: { proteinG: 145, kcal: 6000 } });
+    expect(p.avisos.some(a => /se queda en ~[\d.]+ kcal/.test(a))).toBe(true);
+  });
+
+  it('kcal: el refuerzo respeta las exclusiones', () => {
+    const p = plan({ prefs: { exclusiones: ['frutos_secos', 'gluten'] }, targets: { proteinG: 145, kcal: 4000 } });
+    expect(allIngredients(p).some(i => i.tags.includes('frutos_secos') || i.tags.includes('gluten'))).toBe(false);
+  });
+
+  it('guarda en el menú el ajuste de la revisión de raciones', () => {
+    const p = planMenu({ weekStart: WS, days: week(), prefs: DEFAULT_DIET, targets: { proteinG: 145, kcal: 3050 }, kcalAdjust: 150, history: [], seed: WS });
+    expect(p.inputs.kcalAdjust).toBe(150);
+    expect(plan().inputs.kcalAdjust).toBeUndefined();
+  });
+
+  it('adjustedKcal suma el ajuste solo si hay objetivo', () => {
+    expect(adjustedKcal(3200, 150)).toBe(3350);
+    expect(adjustedKcal(3200, undefined)).toBe(3200);
+    expect(adjustedKcal(null, 150)).toBeNull();
   });
 
   it('los hidratos que van por unidades se redondean a unidades enteras', () => {

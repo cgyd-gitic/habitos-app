@@ -6,7 +6,7 @@ export function MenuView({ plan, onOpen, onSwapCena, busy }: { plan: MenuPlan; o
   return (
     <>
       {!showKcal && <p className="muted cm-note">Completa sexo, altura y año de nacimiento para ajustar calorías</p>}
-      {showKcal && <p className="muted cm-note">Objetivo diario: ~{thousands(plan.inputs.targets.kcal!)} kcal · {plan.inputs.targets.proteinG} g proteína</p>}
+      {showKcal && <p className="muted cm-note">Objetivo diario: ~{thousands(plan.inputs.targets.kcal!)} kcal{plan.inputs.kcalAdjust ? ` (${plan.inputs.kcalAdjust > 0 ? '+' : ''}${plan.inputs.kcalAdjust} por la revisión)` : ''} · {plan.inputs.targets.proteinG} g proteína</p>}
       {plan.days.map(d => {
         const p = d.meals.reduce((s, m) => s + m.proteinG, 0), k = d.meals.reduce((s, m) => s + m.kcal, 0);
         const id = `cm-day-${d.day}`;

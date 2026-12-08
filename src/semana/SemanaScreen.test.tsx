@@ -252,3 +252,15 @@ test('los patrones se piden con la fecha de la pantalla', async () => {
   await screen.findByRole('button', { name: 'Generar semana →' });
   expect(loadPatterns).toHaveBeenCalledWith('2026-12-09');
 });
+
+test('la revisión de raciones sale bajo el repaso y guarda lo que eliges', async () => {
+  const loadRation = vi.fn(async () => ({
+    review: { status: 'lento' as const, from: '2026-11-20', days: 18, weighIns: 14, daysLeft: 0, ratePct: 0.1, deltaKcal: 150 }, settings: undefined,
+  }));
+  const saveRation = vi.fn(async () => {});
+  renderSemana(TEMPLATE_WEEK, { loadRation, saveRation }, { weekStart: '2026-12-07', today: '2026-12-08' });
+  expect(await screen.findByText('Revisión de raciones')).toBeVisible();
+  expect(loadRation).toHaveBeenCalledWith('2026-12-08');
+  await userEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+  expect(saveRation).toHaveBeenCalledWith({ adjustKcal: 150, since: '2026-12-08' });
+});

@@ -38,3 +38,6 @@
 .far-note { margin: -4px 0 10px; }
 /* Semana lejana: la plantilla se ve de referencia */
 .chip.muted-chip { opacity: .45; }
+.ration p { font-size: 14px; line-height: 1.45; margin: 4px 0; }
+.ration .row { display: flex; align-items: center; gap: 16px; margin-top: 8px; }
+.ration .row .btn { flex: 1; padding: 10px; font-size: 15px; }

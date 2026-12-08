@@ -51,6 +51,12 @@ test('arriba del menú sale el objetivo diario con el que se calculó', async ()
   expect(await screen.findByText('Objetivo diario: ~2.800 kcal · 140 g proteína')).toBeInTheDocument();
 });
 
+test('si la revisión de raciones ajustó el objetivo, lo dice', async () => {
+  const plan = mk();
+  render(<ComidaScreen deps={deps({ ...plan, inputs: { ...plan.inputs, kcalAdjust: 150 } })} today="2027-01-05" />);
+  expect(await screen.findByText('Objetivo diario: ~2.800 kcal (+150 por la revisión) · 140 g proteína')).toBeInTheDocument();
+});
+
 test('sin objetivo de kcal no muestra kcal y lo explica una vez', async () => {
   render(<ComidaScreen deps={deps(mk({ kcal: null }))} today="2027-01-05" />);
   expect(await screen.findByText('Completa sexo, altura y año de nacimiento para ajustar calorías')).toBeInTheDocument();

@@ -5,7 +5,8 @@ import type { Activity, ActivityKind, ContextKind } from '../_shared/domain/acti
 import { expandBlocks, generationActs, shiftDay } from '../_shared/domain/week.ts';
 import type { NotifKind } from '../_shared/domain/notifications.ts';
 import { MENU_KINDS, dayInfos, deleteWindow, menuDeleteWindow, menuNotifications, planWeek } from '../_shared/domain/planWeek.ts';
-import { DEFAULT_DIET, kcalTarget, planMenu, proteinTarget, type DietPrefs, type MenuPlan } from '../_shared/domain/menuPlan.ts';
+import { DEFAULT_DIET, adjustedKcal, kcalTarget, planMenu, proteinTarget, type DietPrefs, type MenuPlan } from '../_shared/domain/menuPlan.ts';
+import type { RationSettings } from '../_shared/domain/rationReview.ts';
 import { recipeById } from '../_shared/domain/recipes.ts';
 import { bmrKcal, dailyEnergy, recentFatPct } from '../_shared/domain/energy.ts';
 import { weightTrend } from '../_shared/domain/weightTrend.ts';
@@ -92,13 +93,14 @@ Deno.serve(async (req) => {
   const stepsAvg = health14.map(h => Number(h.steps)).filter(v => v > 0);
   const activeAvg = actives.length ? actives.reduce((a, b) => a + b, 0) / actives.length
     : stepsAvg.length ? (dailyEnergy({ bmr, steps: stepsAvg.reduce((a, b) => a + b, 0) / stepsAvg.length, weightKg: menuWeight })?.active ?? null) : null;
+  const kcalAdjust = (s.rules as { ration?: RationSettings } | undefined)?.ration?.adjustKcal || undefined;
   const menuByWeek = new Map((menuRows as { week_start: string; plan: MenuPlan }[]).map(r => [r.week_start, r.plan]));
   const history = [shiftDay(weekStart, -7), shiftDay(weekStart, -14)].map(w => menuByWeek.get(w)).filter((p): p is MenuPlan => !!p);
   const weekDays = days.slice(0, 7);
   const stored = menuByWeek.get(weekStart) ?? null;
   const menu: MenuPlan | null = genMenu === false ? stored : planMenu({
     weekStart, days: dayInfos(weekDays, acts, contexts), prefs, history, seed: weekStart,
-    targets: { proteinG: proteinTarget(menuWeight), kcal: kcalTarget(bmr, activeAvg) },
+    targets: { proteinG: proteinTarget(menuWeight), kcal: adjustedKcal(kcalTarget(bmr, activeAvg), kcalAdjust) }, kcalAdjust,
   });
   if (genMenu !== false && menu) {
     const up = await db.from('meal_plan').upsert({ user_id: userId, week_start: weekStart, plan: menu, generated_at: new Date().toISOString() }, { onConflict: 'user_id,week_start' });
@@ -108,6 +110,11 @@ Deno.serve(async (req) => {
       ? await db.from('shopping_check').delete().eq('user_id', userId).eq('week_start', weekStart).not('ingredient_id', 'in', `(${keep})`)
       : await db.from('shopping_check').delete().eq('user_id', userId).eq('week_start', weekStart);
     if (chk.error) return json({ error: chk.error.message }, 500);
+    // Lo apuntado como comprado de ingredientes que ya no están en la lista sale de la despensa.
+    const mv = keep
+      ? await db.from('pantry_move').delete().eq('user_id', userId).eq('week_start', weekStart).eq('kind', 'compra').not('ingredient_id', 'in', `(${keep})`)
+      : await db.from('pantry_move').delete().eq('user_id', userId).eq('week_start', weekStart).eq('kind', 'compra');
+    if (mv.error) return json({ error: mv.error.message }, 500);
   }
 
   const { from, to } = deleteWindow(days);

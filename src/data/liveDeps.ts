@@ -15,6 +15,8 @@ import type { CuerpoDeps } from '../cuerpo/deps';
 import { loadCuerpo, saveMeasure, saveArmMode } from './cuerpoRepo';
 import type { ComidaDeps } from '../comida/deps';
 import { loadComida, savePlan, setStock, toggleCheck } from './comidaRepo';
+import { loadRation, saveRation } from './rationRepo';
+import type { RationSettings } from '@domain/rationReview.ts';
 import type { HoySource } from '../hoy/HoyContainer';
 import type { AjustesDeps, Person, Settings } from '../ajustes/AjustesScreen';
 import { pushState, subscribe } from '../push/subscribe';
@@ -59,6 +61,8 @@ export const ajustesRepo = (db: DbPort = supabaseDb): Omit<AjustesDeps, 'pushSta
 });
 
 export const reviewRepo = (db: DbPort = supabaseDb) => ({
+  loadRation: (today: string) => loadRation(today, db),
+  saveRation: (r: RationSettings) => saveRation(r, db),
   async loadReview(weekStart: string, until?: string): Promise<WeeklyReview> {
     const weekEnd = shiftDay(weekStart, 6);
     const [week, template, healthDays, workouts, contacts, meTime, supplements, supplementLogs, settings, wods, strength] = await Promise.all([

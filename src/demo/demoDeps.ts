@@ -15,6 +15,7 @@ import type { EntrenoDeps } from '../entreno/EntrenoScreen';
 import type { CuerpoDeps } from '../cuerpo/deps';
 import type { ComidaDeps } from '../comida/deps';
 import type { PantryMove } from '@domain/pantry.ts';
+import { rationReview, type RationSettings } from '@domain/rationReview.ts';
 import { DEFAULT_DIET, planMenu, type MenuPlan } from '@domain/menuPlan.ts';
 import { dayInfos } from '@domain/planWeek.ts';
 import type { ArmMode, Measurement } from '@domain/bodyMeasure.ts';
@@ -27,6 +28,7 @@ const store = {
   meTime: new Map<string, MeTime[]>(),
 };
 
+let demoRation: RationSettings | undefined;
 export const demoSemanaDeps: SemanaDeps = {
   async loadWeek(weekStart) {
     const w = store.weeks.get(weekStart);
@@ -72,6 +74,11 @@ export const demoSemanaDeps: SemanaDeps = {
   },
   async loadMeTime(weekStart) { return store.meTime.get(weekStart) ?? []; },
   async saveMeTime(weekStart, items) { store.meTime.set(weekStart, items); },
+  async loadRation(today) {
+    const weights = Array.from({ length: 22 }, (_, k) => ({ day: shiftDay(today, k - 21), weight_kg: k % 3 === 1 ? null : Math.round((77.4 + k * 0.006) * 10) / 10 }));
+    return { review: rationReview(weights, demoRation?.since ?? shiftDay(today, -21), today), settings: demoRation };
+  },
+  async saveRation(r) { demoRation = r; },
   async loadPatterns(today) {
     // 75 días inventados con efectos reales metidos a propósito: cafeína de tarde → menos sueño; entrenar → VFC algo más baja al día siguiente; 3 cirugías.
     const days: DayFeatures[] = Array.from({ length: 75 }, (_, k) => {
