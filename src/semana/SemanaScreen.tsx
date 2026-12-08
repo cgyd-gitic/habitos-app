@@ -26,7 +26,7 @@ export interface SemanaDeps {
   loadMeTime?(weekStart: string): Promise<MeTime[]>;
   saveMeTime?(weekStart: string, items: MeTime[]): Promise<void>;
   /** Repaso de la semana anterior a la que se planifica. */
-  loadReview?(weekStart: string): Promise<WeeklyReview>;
+  loadReview?(weekStart: string, until?: string): Promise<WeeklyReview>;
   /** Patrones personales de los últimos 90 días. */
   loadPatterns?(today: string): Promise<PatternsSummary>;
 }
@@ -84,10 +84,11 @@ export function SemanaScreen({ weekStart: initialWeek, today = madridToday(), de
     let alive = true;
     setReview(null); setPatterns(null);
     if (!generable) return;
-    deps.loadReview?.(shiftDay(weekStart, -7)).then(r => { if (alive) setReview(r); }).catch(() => undefined);
+    // Repaso de la semana en curso, hasta hoy: se ve en ella y al planificar la siguiente.
+    if (weekStart === thisMonday || weekStart === shiftDay(thisMonday, 7)) deps.loadReview?.(thisMonday, today).then(r => { if (alive) setReview(r); }).catch(() => undefined);
     deps.loadPatterns?.(today).then(p => { if (alive) setPatterns(p); }).catch(() => undefined);
     return () => { alive = false; };
-  }, [weekStart, generable, today, deps]);
+  }, [weekStart, generable, today, thisMonday, deps]);
 
   useEffect(() => {
     let alive = true;
@@ -217,7 +218,7 @@ export function SemanaScreen({ weekStart: initialWeek, today = madridToday(), de
       </div>
       <h1 className="title">Tu semana.</h1>
       {!generable && <p className="t muted far-note">Solo días especiales. El sábado anterior la generas con tu plantilla de ese momento.</p>}
-      {review && <ReviewCard r={review} range={weekRange(shiftDay(weekStart, -7))} />}
+      {review && <ReviewCard r={review} range={weekRange(thisMonday)} />}
       {patterns && <PatternsCard p={patterns} />}
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
         <div className="card week">

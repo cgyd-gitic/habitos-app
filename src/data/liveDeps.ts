@@ -59,9 +59,9 @@ export const ajustesRepo = (db: DbPort = supabaseDb): Omit<AjustesDeps, 'pushSta
 });
 
 export const reviewRepo = (db: DbPort = supabaseDb) => ({
-  async loadReview(weekStart: string): Promise<WeeklyReview> {
+  async loadReview(weekStart: string, until?: string): Promise<WeeklyReview> {
     const weekEnd = shiftDay(weekStart, 6);
-    const [week, template, healthDays, workouts, contacts, meTime, supplements, supplementLogs, settings] = await Promise.all([
+    const [week, template, healthDays, workouts, contacts, meTime, supplements, supplementLogs, settings, wods, strength] = await Promise.all([
       loadWeek(weekStart, db), loadTemplate(db),
       db.select('health_daily', { gte: { day: shiftDay(weekStart, -7) }, lte: { day: weekEnd } }),
       db.select('health_workout', { gte: { start_at: `${shiftDay(weekStart, -1)}T00:00:00Z` }, lte: { start_at: `${shiftDay(weekEnd, 1)}T23:59:59Z` } }),
@@ -70,10 +70,13 @@ export const reviewRepo = (db: DbPort = supabaseDb) => ({
       db.select('supplement'),
       db.select('supplement_log', { gte: { day: weekStart }, lte: { day: weekEnd } }),
       db.select('settings'),
+      db.select('wod', { eq: { status: 'confirmado' }, gte: { day: weekStart }, lte: { day: until ?? weekEnd } }).catch(() => []),
+      db.select('strength_session', { eq: { status: 'hecha' }, gte: { day: weekStart }, lte: { day: until ?? weekEnd } }).catch(() => []),
     ]);
     const st = settings[0] ?? {};
     return weeklyReview({
-      weekStart, acts: weekActs(weekStart, week, template),
+      weekStart, until, acts: weekActs(weekStart, week, template),
+      wodDays: wods.map(w => String(w.day)), strengthDays: strength.map(x => String(x.day)),
       wake: typeof st.wake_time === 'string' ? st.wake_time.slice(0, 5) : '06:15',
       disconnect: typeof st.disconnect_time === 'string' ? st.disconnect_time.slice(0, 5) : '22:00',
       healthDays: healthDays as { day: string; sleep_min?: number }[],

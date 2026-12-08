@@ -93,6 +93,16 @@ test('el repaso carga la semana y sus datos de Salud', async () => {
   expect(r).toMatchObject({ sleepAvgMin: 410, personsContacted: 1, meTimeCount: 1 });
 });
 
+test('el repaso cuenta los WOD confirmados y la fuerza hecha hasta hoy', async () => {
+  const { reviewRepo } = await import('./liveDeps');
+  const db = fakeDb({
+    wod: [{ day: '2026-12-07', status: 'confirmado' }, { day: '2026-12-08', status: 'confirmado' }, { day: '2026-12-09', status: 'confirmado' }, { day: '2026-12-08', status: 'pendiente' }],
+    strength_session: [{ day: '2026-12-10', status: 'hecha' }],
+  });
+  const r = await reviewRepo(db).loadReview('2026-12-07', '2026-12-08');
+  expect(r.trainingsDone).toBe(2);
+});
+
 test('patternsRepo lee 90 días y resume cuántos días tienen datos', async () => {
   const { patternsRepo } = await import('./liveDeps');
   const db = fakeDb({ health_daily: [{ day: '2026-12-05', hrv_ms: 50 }, { day: '2026-12-06', sleep_min: 400 }], settings: [{ fallback_weight_kg: 80 }] });

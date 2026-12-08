@@ -91,13 +91,24 @@ test('repaso de la semana que acaba antes de planificar la siguiente', async () 
     sleepAvgMin: 410, sleepNights: 5, trainingsDone: 4, trainingsPlanned: 5, personsContacted: 2, meTimeCount: 1,
     supplementsTaken: 6, supplementsExpected: 7, weight: { avgKg: 78.3, prevAvgKg: 78, pctPerWeek: 0.38, status: 'en_rango' as const },
   }));
-  renderSemana(TEMPLATE_WEEK, { loadReview });
-  expect(await screen.findByText('Repaso de la semana pasada · 30 nov–6 dic')).toBeVisible();
-  expect(loadReview).toHaveBeenCalledWith('2026-11-30');
+  renderSemana(TEMPLATE_WEEK, { loadReview }, { weekStart: '2026-12-07', today: '2026-12-08' });
+  expect(await screen.findByText('Esta semana, hasta hoy · 7–13 dic')).toBeVisible();
+  expect(loadReview).toHaveBeenCalledWith('2026-12-07', '2026-12-08');
   expect(screen.getByText('6 h 50')).toBeVisible();
   expect(screen.getByText('4 de 5')).toBeVisible();
   expect(screen.getByText('6 de 7')).toBeVisible();
   expect(screen.getByText('+0,38 %')).toBeVisible();
+});
+
+test('al planificar la semana siguiente, el repaso sigue siendo el de esta semana', async () => {
+  const loadReview = vi.fn(async () => ({
+    sleepAvgMin: null, sleepNights: 0, trainingsDone: 2, trainingsPlanned: 3, personsContacted: 0, meTimeCount: 0,
+    supplementsTaken: 0, supplementsExpected: 0, weight: null,
+  }));
+  renderSemana(TEMPLATE_WEEK, { loadReview }, { weekStart: '2026-12-14', today: '2026-12-12' });
+  expect(await screen.findByText('Esta semana, hasta hoy · 7–13 dic')).toBeVisible();
+  expect(loadReview).toHaveBeenCalledWith('2026-12-07', '2026-12-12');
+  expect(screen.getByText('2 de 3')).toBeVisible();
 });
 
 test('sin datos de Salud el repaso lo dice en vez de mostrar ceros', async () => {
@@ -105,7 +116,7 @@ test('sin datos de Salud el repaso lo dice en vez de mostrar ceros', async () =>
     sleepAvgMin: null, sleepNights: 0, trainingsDone: null, trainingsPlanned: 5, personsContacted: 0, meTimeCount: 0,
     supplementsTaken: 0, supplementsExpected: 0, weight: null,
   }) });
-  expect(await screen.findByText(/^Repaso de la semana pasada/)).toBeVisible();
+  expect(await screen.findByText(/^Esta semana, hasta hoy/)).toBeVisible();
   expect(screen.getAllByText('sin datos').length).toBeGreaterThanOrEqual(2);
 });
 

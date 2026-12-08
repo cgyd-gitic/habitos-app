@@ -34,3 +34,21 @@ test('sin datos de Salud no inventa ceros', () => {
   expect(r.sleepAvgMin).toBeNull();
   expect(r.trainingsDone).toBeNull();
 });
+
+test('los WOD confirmados y la fuerza hecha cuentan como entreno aunque Salud no tenga nada', () => {
+  const r = weeklyReview({ ...base, healthDays: [], workouts: [], wodDays: ['2026-12-07', '2026-12-08'], strengthDays: ['2026-12-10'] });
+  expect(r.trainingsDone).toBe(3);
+});
+
+test('no cuenta dos veces el mismo entreno: WOD y entreno de Salud el mismo día son uno; fuerza y CrossFit el mismo día, dos', () => {
+  const r = weeklyReview({ ...base, wodDays: ['2026-12-07', '2026-12-10'], strengthDays: ['2026-12-10'] });
+  // lunes: HIIT de Salud + WOD → 1 · martes: 10 min no cuenta → 0 · jueves: fuerza de Salud, o WOD + fuerza hecha → 2
+  expect(r.trainingsDone).toBe(3);
+});
+
+test('semana en curso: solo cuenta hasta hoy (planificados, hechos y sueño)', () => {
+  const r = weeklyReview({ ...base, until: '2026-12-08', wodDays: ['2026-12-07', '2026-12-09'] });
+  expect(r.trainingsPlanned).toBe(2);
+  expect(r.trainingsDone).toBe(1);
+  expect(r.sleepNights).toBe(2);
+});
