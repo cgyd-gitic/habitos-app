@@ -95,7 +95,7 @@ export function MannequinCard({ measures, health, profile, today, fitter = worke
         <div className="mq-stage mq-wait">Preparando el maniquí…</div>
       )}
       {shownTab === 'comparar' && ready && <p className="muted mq-legend">Gris: hoy · verde translúcido: {shortDate(prev as string)}</p>}
-      {!days.length && <p className="muted cz-note">Aún sin medidas: el maniquí sale de tu altura y peso. Añade medidas para que se parezca a ti.</p>}
+      {!days.length && <p className="muted cz-note">Aún sin medidas: el maniquí sale de tu altura{now?.weightKg != null ? ' y peso' : ''}. Añade medidas para que se parezca a ti.</p>}
       {changes.length > 0 && (
         <ul className="cz-list mq-changes" aria-label="Cambios por zona">
           {changes.map(c => <li key={c.key}><span>{c.label}</span><b>{signed(c.delta)}</b></li>)}

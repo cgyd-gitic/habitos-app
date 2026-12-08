@@ -20,6 +20,7 @@ export function MenuView({ plan, onOpen, onSwapCena, busy }: { plan: MenuPlan; o
             {d.meals.map((m, i) => (
               <div className="cm-meal" key={`${m.slot}-${i}`}>
                 <span className="cm-slot">{SLOT_LABEL[m.slot]}</span>
+                <div className="cm-main">
                 {m.recipeId
                   ? <button type="button" className="cm-name" onClick={() => onOpen(m)}>{mealName(m)}</button>
                   : <span className="cm-name">Fuera</span>}
@@ -27,6 +28,7 @@ export function MenuView({ plan, onOpen, onSwapCena, busy }: { plan: MenuPlan; o
                 {m.slot === 'cena' && m.origen === 'fresco' && (
                   <button type="button" className="link cm-swap" disabled={busy} aria-label={`Cambiar cena del ${weekdayName(d.day)}`} onClick={() => onSwapCena(d.day)}>Cambiar</button>
                 )}
+                </div>
               </div>
             ))}
             <p className="muted cm-tot">~{p} g proteína{showKcal ? ` · ~${thousands(k)} kcal` : ''}</p>

@@ -49,12 +49,12 @@ export function CuerpoScreen({ deps, photos, today = madridToday(), fitter }: { 
     if (left.length < 2) setOpen(null);
   };
 
-  if (error) return <main className="screen cz"><p className="cz-err" role="alert">No se pudo cargar: {error}</p></main>;
-  if (!data) return <main className="screen cz"><p className="muted">Cargando…</p></main>;
+  if (error) return <main className="screen cz"><h1 className="title">Cuerpo</h1><p className="cz-err" role="alert">No se pudo cargar: {error}</p></main>;
+  if (!data) return <main className="screen cz"><h1 className="title">Cuerpo</h1><p className="muted">Cargando…</p></main>;
 
   return (
     <main className="screen cz">
-      <div className="eyebrow">Cuerpo</div>
+      <h1 className="title">Cuerpo</h1>
       <WeightCard health={data.health} today={today} />
       <MeasuresCard measures={data.measures} today={today} onNew={() => setOpen('measure')} />
       <MannequinCard measures={data.measures} health={data.health} profile={data.profile ?? null} today={today} fitter={fitter} />

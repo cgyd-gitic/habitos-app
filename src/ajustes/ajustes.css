@@ -32,6 +32,6 @@
 .supp-form label:first-child, .supp-form .btn { grid-column: 1 / -1; }
 
 /* Selectores dentro de una tarjeta de ajustes */
-.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 14px; }
 .set-row .field { width: auto; min-width: 140px; }
 .diet-chips { flex-wrap: wrap; margin: 8px 0 4px; }

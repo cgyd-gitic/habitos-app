@@ -2,12 +2,15 @@
 .cm-week .link { font-size: 22px; padding: 2px 12px; background: none; border: 0; cursor: pointer; color: var(--acc-ink); }
 .cm-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--soft); padding: 4px; border-radius: 12px; margin-bottom: 12px; }
 .cm-tabs button { border: 0; background: none; padding: 9px 2px; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); cursor: pointer; }
+@media (max-width: 360px) { .cm-tabs button { font-size: 12.5px; } }
 .cm-tabs button[aria-selected='true'] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 .cm-dayt { font-size: 16px; font-weight: 700; margin: 0 0 6px; }
 .cm-meal { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eef0ea; font-size: 14px; }
 .cm-meal:last-of-type { border-bottom: 0; }
 .cm-slot { flex: 0 0 92px; color: var(--muted); font-size: 12px; }
-.cm-name { flex: 1; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); cursor: pointer; }
+.cm-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; }
+.cm-main .chip, .cm-main .cm-swap { flex: none; }
+.cm-name { flex: 1 1 150px; min-width: 0; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); cursor: pointer; }
 button.cm-name { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 .cm-swap { background: none; border: 0; color: var(--acc-ink); font-weight: 600; font-size: 13px; cursor: pointer; padding: 4px 0; }
 .cm-swap:disabled { opacity: .5; }
@@ -35,5 +38,6 @@ button.cm-name { text-decoration: underline; text-decoration-color: var(--line);
 .cm-stock { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eef0ea; font-size: 14px; }
 .cm-stock:last-child { border-bottom: 0; }
 .cm-stock span:first-child { flex: 1; }
+.cm-stock span:last-child { flex: 0 0 18px; }
 .cm-stock input { width: 80px; padding: 6px 8px; font-size: 15px; text-align: right; border: 1px solid #d9ddd2; border-radius: 8px; }
 .cm-add { width: 100%; padding: 8px; font-size: 15px; border-radius: 8px; border: 1px solid #d9ddd2; background: #fff; }

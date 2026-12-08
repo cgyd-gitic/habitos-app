@@ -63,8 +63,14 @@ test('sin medidas lo explica y usa el peso', async () => {
   const health = ['2027-02-24', '2027-02-25', '2027-02-26', '2027-02-27', '2027-02-28', '2027-03-01'].map(day => ({ day, weight_kg: 80 }));
   const fitter = show({ measures: [], health });
   await screen.findByTestId('viewer');
-  expect(screen.getByText(/Aún sin medidas: el maniquí sale de tu altura y peso/)).toBeInTheDocument();
+  expect(screen.getByText(/Aún sin medidas: el maniquí sale de tu altura y peso\./)).toBeInTheDocument();
   expect(fitter).toHaveBeenCalledWith(expect.objectContaining({ weightKg: 80, measures: {} }));
+});
+
+test('sin medidas ni peso no promete usar el peso', async () => {
+  show({ measures: [], health: [] });
+  await screen.findByTestId('viewer');
+  expect(screen.getByText(/el maniquí sale de tu altura\. Añade/)).toBeInTheDocument();
 });
 
 test('si falla el cálculo lo dice', async () => {
