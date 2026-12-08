@@ -297,6 +297,31 @@ describe('planMenu', () => {
   });
 });
 
+describe('planMenu: proteína de cada día con objetivos altos', () => {
+  const HIGH = { proteinG: 175, kcal: 3500 };
+  const prefs: Partial<DietPrefs> = {};
+  const dayP = (p: MenuPlan, day: string) => p.days.find(d => d.day === day)!.meals.reduce((s, m) => s + m.proteinG, 0);
+  const seeds = ['2027-01-04', '2027-01-11', '2027-01-18', 'a', 'b', 'c', 'd', 'e'];
+
+  it('ningún día normal se queda por debajo del 90 % del objetivo', () => {
+    for (const seed of seeds) {
+      const p = plan({ prefs, targets: HIGH, seed });
+      for (const d of p.days) expect(dayP(p, d.day), `${seed} ${d.day}`).toBeGreaterThanOrEqual(0.9 * HIGH.proteinG);
+    }
+  });
+
+  it('congreso: la cena sube para compensar la comida fuera y los demás días no se inflan de kcal', () => {
+    for (const seed of seeds) {
+      const normal = plan({ prefs, targets: HIGH, seed });
+      const p = plan({ prefs, targets: HIGH, seed, days: week({ 1: { kind: 'congreso' }, 2: { kind: 'congreso' } }) });
+      const congreso = ['2027-01-05', '2027-01-06'];
+      for (const day of congreso) expect(dayP(p, day) + 35, `${seed} ${day}`).toBeGreaterThanOrEqual(0.9 * HIGH.proteinG);
+      const kcal = (q: MenuPlan) => q.days.filter(d => !congreso.includes(d.day)).reduce((s, d) => s + d.meals.reduce((a, m) => a + m.kcal, 0), 0) / 5;
+      expect(kcal(p), seed).toBeLessThanOrEqual(kcal(normal) + 200);
+    }
+  });
+});
+
 describe('swapRecipe', () => {
   it('cambiar una base mantiene días y tuppers y actualiza la compra', () => {
     const p = plan();

@@ -30,6 +30,10 @@ export const SLOT_ORDER: Slot[] = ['pre', 'batido', 'media_manana', 'comida', 'm
 const SECTION_ORDER: Section[] = ['proteina', 'hidratos', 'verdura_congelada', 'fruta', 'lacteos', 'despensa'];
 const DAY_LETTER = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const COMIDA_SHARE = 0.4, CENA_SHARE = 0.35;
+/** Lo que se supone que aporta una comida fuera planificada (congreso) al cuadrar kcal y proteína del día. */
+export const FUERA_ESTIMATE = { kcal: 750, proteinG: 35 };
+/** Una comida o cena que ni con la ración máxima llega a este tanto de su objetivo de proteína no entra en el menú. */
+const MIN_REACH = 0.8;
 const TUPPER: Origen[] = ['nevera', 'congelador'];
 
 // ── Utilidades ────────────────────────────────────────────────────────────────
@@ -129,10 +133,10 @@ export function kcalTarget(bmr: number | null, activeAvg: number | null): number
 export const adjustedKcal = (base: number | null, adjust: number | undefined): number | null => (base == null ? null : base + (adjust ?? 0));
 
 /** Factor del ingrediente principal para acercar la proteína de una ración al objetivo, redondeado a 10 g o media unidad. */
-function proteinFactor(r: Recipe, variationId: string | undefined, targetG: number): number {
+function proteinFactor(r: Recipe, variationId: string | undefined, targetG: number, prefs: DietPrefs = DEFAULT_DIET): number {
   const main = r.items.find(i => i.principal);
   if (!main) return 1;
-  const total = mealItems({ recipeId: r.id, variationId, factor: 1 }, DEFAULT_DIET).reduce((s, i) => s + per(i.ingredientId, i.qty).protein, 0);
+  const total = mealItems({ recipeId: r.id, variationId, factor: 1 }, prefs).reduce((s, i) => s + per(i.ingredientId, i.qty).protein, 0);
   const mainP = per(main.ingredientId, main.qty).protein;
   if (mainP <= 0) return 1;
   const raw = clamp(1 + (targetG - total) / mainP, 0.7, 1.6);
@@ -141,6 +145,9 @@ function proteinFactor(r: Recipe, variationId: string | undefined, targetG: numb
   const qty = Math.max(step, Math.round((main.qty * raw) / step) * step);
   return clamp(qty / main.qty, 0.7, 1.6);
 }
+
+/** kcal de una comida al cuadrar el día: la comida fuera planificada cuenta con su estimación. */
+const mealKcal = (m: Meal) => (m.origen === 'fuera' && !m.recipeId ? FUERA_ESTIMATE.kcal : m.kcal);
 
 function estimate(m: Meal, prefs: DietPrefs): Meal {
   const items = mealItems(m, prefs);
@@ -315,8 +322,12 @@ export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPre
   const otherCenas = shuffle(kind('cena').filter(c => !isFishRecipe(c)), r);
   const freshCenaDays = skeleton.filter(d => d.meals.some(m => m.slot === 'cena' && m.origen === 'fresco'));
   const fishDay = fishDue && fishCenas.length && freshCenaDays.length ? freshCenaDays[Math.floor(r() * freshCenaDays.length)].info.day : null;
+  const comidaTarget = i.targets.proteinG * COMIDA_SHARE, cenaTarget = i.targets.proteinG * CENA_SHARE;
+  const maxP = (c: Recipe) => estimate({ slot: 'cena', origen: 'fresco', recipeId: c.id, factor: proteinFactor(c, undefined, 1e6, prefs), proteinG: 0, kcal: 0 }, prefs).proteinG;
+  const reaching = (list: Recipe[], target: number) => { const ok = list.filter(c => maxP(c) >= MIN_REACH * target); return ok.length ? ok : list; };
+  const fishOk = reaching(fishCenas, cenaTarget), otherOk = reaching(otherCenas, cenaTarget);
   let ci = 0;
-  const finde = shuffle(kind('comida_finde'), r);
+  const finde = reaching(shuffle(kind('comida_finde'), r), comidaTarget);
   let fi = 0;
   const snacks = shuffle(kind('snack'), r);
   const guardias = snacks.filter(s => s.guardia).length ? snacks.filter(s => s.guardia) : snacks;
@@ -324,8 +335,7 @@ export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPre
   const batido = kind('batido')[0];
   let si = 0, gi = 0, pi = 0;
 
-  const comidaTarget = i.targets.proteinG * COMIDA_SHARE, cenaTarget = i.targets.proteinG * CENA_SHARE;
-  const baseFactor = new Map(chosen.map(b => [b.id, proteinFactor(b, undefined, comidaTarget)]));
+  const baseFactor = new Map(chosen.map(b => [b.id, proteinFactor(b, undefined, comidaTarget, prefs)]));
 
   skeleton.forEach(d => d.meals.forEach(m => {
     const t = tupperSlots.find(x => x.day === d.info.day && x.slot === m.slot);
@@ -333,11 +343,13 @@ export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPre
     if (TUPPER.includes(m.origen)) { m.origen = 'fresco'; } // sin bases posibles: se cocina en el día
     if (m.origen === 'fuera') return;
     if (m.slot === 'cena') {
-      const c = d.info.day === fishDay ? fishCenas[0] : otherCenas[ci++ % Math.max(1, otherCenas.length)];
-      if (c) { m.recipeId = c.id; m.factor = proteinFactor(c, undefined, cenaTarget); }
+      const c = d.info.day === fishDay ? fishOk[0] : otherOk[ci++ % Math.max(1, otherOk.length)];
+      // Si la comida del día es fuera (congreso), la cena intenta cubrir lo que esa comida no aporta.
+      const fueraGap = d.meals.some(x => x.slot === 'comida' && x.origen === 'fuera') ? Math.max(0, comidaTarget - FUERA_ESTIMATE.proteinG) : 0;
+      if (c) { m.recipeId = c.id; m.factor = proteinFactor(c, undefined, cenaTarget + fueraGap, prefs); }
     } else if (m.slot === 'comida') {
       const c = finde[fi++ % Math.max(1, finde.length)];
-      if (c) { m.recipeId = c.id; m.factor = proteinFactor(c, undefined, comidaTarget); }
+      if (c) { m.recipeId = c.id; m.factor = proteinFactor(c, undefined, comidaTarget, prefs); }
     } else if (m.slot === 'media_manana' || m.slot === 'merienda') {
       const s = snacks[si++ % Math.max(1, snacks.length)]; if (s) m.recipeId = s.id;
     } else if (m.slot === 'guardia') {
@@ -355,7 +367,7 @@ export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPre
   if (i.targets.kcal) {
     const target = i.targets.kcal;
     const nDays = Math.max(1, menuDays.length);
-    const avgOf = (ds: MenuDay[]) => ds.reduce((s, d) => s + d.meals.reduce((a, m) => a + m.kcal, 0), 0) / nDays;
+    const avgOf = (ds: MenuDay[]) => ds.reduce((s, d) => s + d.meals.reduce((a, m) => a + mealKcal(m), 0), 0) / nDays;
     const scalable = (m: Meal) => !!m.recipeId && ENERGY_SLOTS.includes(m.slot);
     const hidratoKcal = menuDays.flatMap(d => d.meals.filter(scalable)).reduce((s, m) =>
       s + mealItems(m, prefs).filter(x => x.hidrato).reduce((a, x) => a + per(x.ingredientId, x.qty).kcal, 0), 0) / nDays;
@@ -375,7 +387,7 @@ export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPre
   if (i.targets.kcal) {
     const target = i.targets.kcal;
     const nDays = Math.max(1, menuDays.length);
-    const dayK = (d: MenuDay) => d.meals.reduce((a, m) => a + m.kcal, 0);
+    const dayK = (d: MenuDay) => d.meals.reduce((a, m) => a + mealKcal(m), 0);
     const avg = () => menuDays.reduce((s, d) => s + dayK(d), 0) / nDays;
     const refuerzos = shuffle(kind('refuerzo'), r).map(x => estimate({ slot: 'refuerzo', origen: 'sin_cocinar', recipeId: x.id, factor: 1, proteinG: 0, kcal: 0 }, prefs));
     const gap = target - avg();
@@ -442,7 +454,7 @@ export function swapRecipe(plan: MenuPlan, target: { kind: 'base'; recipeId: str
     const cands = shuffle(allowed.filter(c => c.kind === 'cena' && isFishRecipe(c) === wasFish && !inWeek.has(c.id)), r);
     if (!cands.length) return plan;
     const c = cands[0];
-    const meal = estimate({ ...cur, recipeId: c.id, variationId: undefined, factor: proteinFactor(c, undefined, plan.inputs.targets.proteinG * CENA_SHARE) }, prefs);
+    const meal = estimate({ ...cur, recipeId: c.id, variationId: undefined, factor: proteinFactor(c, undefined, plan.inputs.targets.proteinG * CENA_SHARE, prefs) }, prefs);
     const days = plan.days.map(d => (d.day !== target.day ? d : { ...d, meals: d.meals.map(m => (m === cur ? meal : m)) }));
     return rebuild(plan, days);
   }
@@ -454,7 +466,7 @@ export function swapRecipe(plan: MenuPlan, target: { kind: 'base'; recipeId: str
   if (!cands.length) return plan;
   const b = cands[0];
   const vs = b.variations ?? [];
-  const factor = proteinFactor(b, undefined, plan.inputs.targets.proteinG * COMIDA_SHARE);
+  const factor = proteinFactor(b, undefined, plan.inputs.targets.proteinG * COMIDA_SHARE, prefs);
   const replaced = new Map<Meal, Meal>();
   let k = Math.floor(r() * Math.max(1, vs.length));
   let prevDay = '', prevVar = '';
