@@ -93,11 +93,38 @@ describe('buildSession', () => {
     expect(one(s, 1).slot).toBe('principal_pierna');
     expect(one(s, 1).series).toBe(5);
   });
-  it('regla 2: −1 solo en el accesorio del grupo que pasa de 20', () => {
+  it('pierna y glúteo por encima de 20 → manda hombro/brazo y la pierna se queda en un accesorio corto', () => {
     const s = buildSession(inp({ weekVolume: week(25, 22, 12) }));
-    expect(one(s, 1).series).toBe(4);
-    expect(one(s, 2).series).toBe(3);
+    expect(s.ejercicios.map(e => e.slot)).toEqual(['hombro', 'hombro', 'biceps', 'triceps', 'acc_gluteo']);
+    expect(one(s, 1).id).not.toBe(LATERAL_ID);
+    expect(one(s, 3).id).toBe(LATERAL_ID);
+    expect(h(s, 4).map(e => e.series)).toEqual([4, 4]);
     expect(one(s, 5).series).toBe(2);
+    expect(one(s, 1).motivos[0]).toBe('Pierna (25) y glúteo (22) ya pasan de 20 series esta semana: hoy manda hombro/brazo (12).');
+    expect(s.cabecera.some(c => /hoy manda hombro\/brazo/.test(c))).toBe(true);
+    expect(s.calentamiento).toContain(one(s, 1).nombre);
+    expect(s.minutos).toBeLessThanOrEqual(60);
+  });
+  it('… y si el hombro viene cargado de las últimas 48 h, sin press: laterales y brazo', () => {
+    const s = buildSession(inp({ weekVolume: week(25, 22, 12), last48: [vol('hombro_brazo', 4, { day: WED })] }));
+    expect(s.ejercicios.map(e => e.id)).not.toContain('press_estricto');
+    expect(s.ejercicios.filter(e => e.slot === 'hombro').map(e => e.id)).toEqual([LATERAL_ID]);
+    expect(s.ejercicios.map(e => e.slot)).toContain('acc_gluteo');
+  });
+  it('solo uno de los dos pasa de 20 → sin segundo principal de ese grupo; el tiempo va a hombro', () => {
+    const s = buildSession(inp({ weekVolume: week(14, 24, 12) }));
+    expect(one(s, 1).slot).toBe('principal_pierna');
+    expect(h(s, 2)).toEqual([]);
+    expect(one(s, 3).series).toBe(4);
+    expect(one(s, 3).motivos.some(m => m === '+1 serie: glúteo ya pasa de 20 esta semana y hoy no lleva segundo principal.')).toBe(true);
+    expect(one(s, 5).slot).toBe('acc_pierna');
+  });
+  it('si todo pasa de 20, pierna y glúteo siguen mandando, con menos series', () => {
+    const s = buildSession(inp({ weekVolume: week(25, 22, 23) }));
+    expect(one(s, 1).slot).toBe('principal_gluteo');
+    expect(one(s, 2).slot).toBe('principal_pierna');
+    expect(one(s, 5).series).toBe(2);
+    expect(h(s, 4).map(e => e.series)).toEqual([2, 2]);
   });
   it('regla 2: hombro/brazo por encima de 20 → −1 en los dos del hueco 4', () => {
     const s = buildSession(inp({ weekVolume: week(12, 12, 22) }));

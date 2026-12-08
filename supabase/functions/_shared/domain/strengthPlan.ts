@@ -122,34 +122,56 @@ export function buildSession(i: StrengthInputs): SessionPlan {
     return plannedFrom(byId(opts[0])!, hueco, slot, opts, m);
   };
 
-  // Regla 4: variedad en el hueco 1.
-  const avoid = lastMain && lastMain.slot === MAIN[behind] ? lastMain.id : undefined;
-  const h1 = pick(MAIN[behind], 1, [why], avoid);
-  if (avoid && h1.id !== avoid) h1.motivos.push(`No repite ${lastMain!.nombre}, el principal de la última sesión.`);
-  const h2 = pick(MAIN[other], 2, [`${LABEL[other]} lleva ${n(prio[other])} series esta semana: segundo principal.`]);
-  const h3 = shoulder >= HEAVY_48
-    ? plannedFrom(byId(LATERAL_ID)!, 3, 'hombro', [LATERAL_ID], [`El hombro ya hizo ${n(shoulder)} series en las últimas 48 h: elevaciones laterales en vez de press.`])
-    : pick('hombro', 3, [`Hombro/brazo lleva ${n(prio.hombro_brazo)} series esta semana (objetivo ${TARGET.min}–${TARGET.max}).`]);
+  // Pierna y glúteo mandan; pero si los dos ya pasan de 20 y hombro/brazo no, hoy manda hombro/brazo
+  // y la pierna se queda en un accesorio corto. Si solo uno pasa de 20, no lleva segundo principal.
+  const upperFirst = prio.pierna > TARGET.max && prio.gluteo > TARGET.max && prio.hombro_brazo <= TARGET.max;
+  const otherOver = !upperFirst && prio[other] > TARGET.max && prio[behind] <= TARGET.max;
   const arms = 'Superserie de bíceps y tríceps: más brazo en poco tiempo.';
   const h4b = pick('biceps', 4, [arms]);
   const h4t = pick('triceps', 4, [arms]);
   const h5 = pick(ACC[behind], 5, [`Accesorio de ${LABEL[behind].toLowerCase()}, el grupo con menos series.`]);
-  let ex = [h1, h2, h3, h4b, h4t, h5];
+  const plusOne = (e: PlannedExercise, motivo: string) => { e.series = Math.min(MAX_SETS, e.series + 1); e.motivos.push(motivo); };
+  let ex: PlannedExercise[];
+  let h1: PlannedExercise;
+  if (upperFirst) {
+    const upperWhy = `Pierna (${n(prio.pierna)}) y glúteo (${n(prio.gluteo)}) ya pasan de ${TARGET.max} series esta semana: hoy manda hombro/brazo (${n(prio.hombro_brazo)}).`;
+    const lateral = (hueco: PlannedExercise['hueco'], m: string) => plannedFrom(byId(LATERAL_ID)!, hueco, 'hombro', [LATERAL_ID], [m]);
+    const upper = shoulder >= HEAVY_48
+      ? [lateral(3, `${upperWhy} El hombro ya hizo ${n(shoulder)} series en las últimas 48 h: elevaciones laterales en vez de press.`)]
+      : [pick('hombro', 1, [upperWhy]), lateral(3, 'Segundo de hombro, más ligero.')];
+    h1 = upper[0];
+    for (const e of [h4b, h4t]) plusOne(e, '+1 serie: hombro/brazo es el grupo con menos series esta semana.');
+    h5.series = MIN_SETS;
+    h5.motivos.push(`Solo ${MIN_SETS} series: pierna y glúteo ya pasan de ${TARGET.max}, pero no se dejan del todo.`);
+    ex = [...upper, h4b, h4t, h5];
+    const below = prio.hombro_brazo < TARGET.min;
+    if (below && h1.hueco === 1) plusOne(h1, `+1 serie: hombro/brazo está en ${n(prio.hombro_brazo)}, lejos de ${TARGET.min}.`);
+  } else {
+    // Regla 4: variedad en el hueco 1.
+    const avoid = lastMain && lastMain.slot === MAIN[behind] ? lastMain.id : undefined;
+    h1 = pick(MAIN[behind], 1, [why], avoid);
+    if (avoid && h1.id !== avoid) h1.motivos.push(`No repite ${lastMain!.nombre}, el principal de la última sesión.`);
+    const h2 = pick(MAIN[other], 2, [`${LABEL[other]} lleva ${n(prio[other])} series esta semana: segundo principal.`]);
+    const h3 = shoulder >= HEAVY_48
+      ? plannedFrom(byId(LATERAL_ID)!, 3, 'hombro', [LATERAL_ID], [`El hombro ya hizo ${n(shoulder)} series en las últimas 48 h: elevaciones laterales en vez de press.`])
+      : pick('hombro', 3, [`Hombro/brazo lleva ${n(prio.hombro_brazo)} series esta semana (objetivo ${TARGET.min}–${TARGET.max}).`]);
+    ex = otherOver ? [h1, h3, h4b, h4t, h5] : [h1, h2, h3, h4b, h4t, h5];
+    if (otherOver) plusOne(h3, `+1 serie: ${LABEL[other].toLowerCase()} ya pasa de ${TARGET.max} esta semana y hoy no lleva segundo principal.`);
 
-  // Regla 2: ajuste de series con el volumen previo a la sesión.
-  const below = (Object.keys(prio) as Priority[]).filter(p => prio[p] < TARGET.min).sort((a, b) => prio[a] - prio[b])[0];
-  if (below) {
-    const target = below === 'hombro_brazo' ? h3 : below === behind ? h1 : h2;
-    target.series = Math.min(MAX_SETS, target.series + 1);
-    target.motivos.push(`+1 serie: ${LABEL[below].toLowerCase()} está en ${n(prio[below])}, el más lejos de ${TARGET.min}.`);
-  }
-  if (prio[behind] > TARGET.max) {
-    h5.series = Math.max(MIN_SETS, h5.series - 1);
-    h5.motivos.push(`−1 serie: ${LABEL[behind].toLowerCase()} ya pasa de ${TARGET.max} esta semana.`);
-  }
-  if (prio.hombro_brazo > TARGET.max) for (const e of [h4b, h4t]) {
-    e.series = Math.max(MIN_SETS, e.series - 1);
-    e.motivos.push(`−1 serie: hombro/brazo ya pasa de ${TARGET.max} esta semana.`);
+    // Regla 2: ajuste de series con el volumen previo a la sesión.
+    const below = (Object.keys(prio) as Priority[]).filter(p => prio[p] < TARGET.min).sort((a, b) => prio[a] - prio[b])[0];
+    if (below) {
+      const target = below === 'hombro_brazo' ? h3 : below === behind ? h1 : h2;
+      if (ex.includes(target)) plusOne(target, `+1 serie: ${LABEL[below].toLowerCase()} está en ${n(prio[below])}, el más lejos de ${TARGET.min}.`);
+    }
+    if (prio[behind] > TARGET.max) {
+      h5.series = Math.max(MIN_SETS, h5.series - 1);
+      h5.motivos.push(`−1 serie: ${LABEL[behind].toLowerCase()} ya pasa de ${TARGET.max} esta semana.`);
+    }
+    if (prio.hombro_brazo > TARGET.max) for (const e of [h4b, h4t]) {
+      e.series = Math.max(MIN_SETS, e.series - 1);
+      e.motivos.push(`−1 serie: hombro/brazo ya pasa de ${TARGET.max} esta semana.`);
+    }
   }
 
   // Regla 5: versión suave.
@@ -171,6 +193,7 @@ export function buildSession(i: StrengthInputs): SessionPlan {
   cabecera.push(i.weekVolume.length
     ? `Semana: pierna ${n(prio.pierna)} · glúteo ${n(prio.gluteo)} · hombro/brazo ${n(prio.hombro_brazo)} series.`
     : 'Sin WOD esta semana: volumen 0.');
+  if (upperFirst) cabecera.push(`Pierna y glúteo ya pasan de ${TARGET.max} series: hoy manda hombro/brazo.`);
   cabecera.push(nonAxial ? `Últimas 48 h: ${n(heavy)} series pesadas de sentadilla o bisagra.` : 'Últimas 48 h: sin carga pesada de pierna.');
 
   return {
