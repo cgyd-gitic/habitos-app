@@ -140,7 +140,7 @@ export function EntrenoScreen({ deps, today = format(new Date(), 'yyyy-MM-dd') }
       </section>
 
       <section className="card" aria-label="Últimas 48 h">
-        <div className="t">Últimas 48 h</div>
+        <div className="t">Últimas 48 h · ayer y hoy</div>
         <p className="en-48">{PRIOS.map(p => `${PRIORITY_LABEL[p]} ${fmtSets(last48[p])}`).join(' · ')}</p>
       </section>
 

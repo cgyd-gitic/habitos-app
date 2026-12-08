@@ -102,6 +102,7 @@ describe('buildSession', () => {
     expect(one(s, 5).series).toBe(2);
     expect(one(s, 1).motivos[0]).toBe('Pierna (25) y glúteo (22) ya pasan de 20 series esta semana: hoy manda hombro/brazo (12).');
     expect(s.cabecera.some(c => /hoy manda hombro\/brazo/.test(c))).toBe(true);
+    expect(s.cabecera.some(c => /^En las 48 h antes de la sesión: /.test(c))).toBe(true);
     expect(s.calentamiento).toContain(one(s, 1).nombre);
     expect(s.minutos).toBeLessThanOrEqual(60);
   });

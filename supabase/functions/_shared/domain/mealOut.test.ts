@@ -1,3 +1,4 @@
+import { DEFAULT_DIET } from './menuPlan.ts';
 import { OUT_TYPES, parseEstimate, parseEstimateRequest, proteinNudge, quickEstimate, type MealOut } from './mealOut.ts';
 
 test('estimación rápida: el tamaño escala kcal y proteína desde el plato normal', () => {
@@ -38,6 +39,11 @@ test('si la comida fuera tuvo poca proteína, propone subir la cena con su ingre
 test('si la cena también es fuera, propone proteína en polvo', () => {
   const s = proteinNudge(meals, [out({ proteinG: 20 }), out({ slot: 'cena', proteinG: 20 })], 140);
   expect(s).toMatch(/añade \d+ g de proteína en polvo/);
+});
+
+test('sin lactosa, la propuesta de proteína en polvo habla de leche sin lactosa', () => {
+  const s = proteinNudge(meals, [out({ proteinG: 20 }), out({ slot: 'cena', proteinG: 20 })], 140, { ...DEFAULT_DIET, sinLactosa: true });
+  expect(s).toMatch(/vaso de leche sin lactosa\.$/);
 });
 
 test('si la diferencia es pequeña no molesta', () => {

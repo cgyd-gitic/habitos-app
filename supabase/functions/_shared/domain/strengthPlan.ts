@@ -211,7 +211,7 @@ export function buildSession(i: StrengthInputs): SessionPlan {
     ? `Semana: pierna ${n(prio.pierna)} · glúteo ${n(prio.gluteo)} · hombro/brazo ${n(prio.hombro_brazo)} series.`
     : 'Sin WOD esta semana: volumen 0.');
   if (upperFirst) cabecera.push(`Pierna y glúteo ya pasan de ${TARGET.max} series: hoy manda hombro/brazo.`);
-  cabecera.push(nonAxial ? `Últimas 48 h: ${n(heavy)} series pesadas de sentadilla o bisagra.` : 'Últimas 48 h: sin carga pesada de pierna.');
+  cabecera.push(nonAxial ? `En las 48 h antes de la sesión: ${n(heavy)} series pesadas de sentadilla o bisagra.` : 'En las 48 h antes de la sesión: sin carga pesada de pierna.');
 
   return {
     day: i.day, suave, cabecera,

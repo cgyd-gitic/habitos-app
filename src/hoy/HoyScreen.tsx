@@ -136,7 +136,7 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
     setOuts(xs => xs.filter(x => x.slot !== slot));
     await deps.removeMealOut?.(data.day, slot);
   };
-  const nudge = data.meals && data.proteinTargetG ? proteinNudge(data.meals.map(m => ({ ...m, proteinG: m.proteinG ?? 0 })), outs, data.proteinTargetG) : null;
+  const nudge = data.meals && data.proteinTargetG ? proteinNudge(data.meals.map(m => ({ ...m, proteinG: m.proteinG ?? 0 })), outs, data.proteinTargetG, data.dietPrefs ?? DEFAULT_DIET) : null;
   const outLine = (o: MealOut) => `Fuera · ${o.label} · ~${thousands(o.kcal)} kcal · ${o.proteinG} g`;
   const [dismissed, setDismissed] = useState<number[]>([]);
   const [contacted, setContacted] = useState<string[]>([]);

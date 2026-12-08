@@ -1,6 +1,6 @@
 // «Comí fuera»: estimación rápida por tipo y tamaño, validación de la estimación por foto o texto,
 // y sugerencia para cuadrar la proteína del resto del día.
-import { mealItems, DEFAULT_DIET, type Meal, type Slot } from './menuPlan.ts';
+import { mealItems, DEFAULT_DIET, type DietPrefs, type Meal, type Slot } from './menuPlan.ts';
 import { ingredientById } from './recipes.ts';
 
 export type OutSize = 'ligero' | 'normal' | 'abundante';
@@ -44,7 +44,7 @@ type NudgeMeal = Pick<Meal, 'slot' | 'proteinG' | 'recipeId' | 'variationId' | '
 const MIN_GAP = 15;
 
 /** Si con lo comido fuera faltan más de 15 g de proteína para el objetivo, una propuesta concreta para el resto del día. */
-export function proteinNudge(meals: NudgeMeal[], outs: MealOut[], targetG: number): string | null {
+export function proteinNudge(meals: NudgeMeal[], outs: MealOut[], targetG: number, prefs: DietPrefs = DEFAULT_DIET): string | null {
   if (!outs.length) return null;
   const outSlots = new Set(outs.map(o => o.slot).filter(Boolean));
   const total = meals.filter(m => !outSlots.has(m.slot)).reduce((s, m) => s + m.proteinG, 0) + outs.reduce((s, o) => s + o.proteinG, 0);
@@ -52,7 +52,7 @@ export function proteinNudge(meals: NudgeMeal[], outs: MealOut[], targetG: numbe
   if (gap <= MIN_GAP) return null;
   const head = `Te faltan ~${gap} g de proteína hoy`;
   const cena = meals.find(m => m.slot === 'cena' && m.recipeId && !outSlots.has('cena'));
-  const main = cena && mealItems(cena, DEFAULT_DIET).find(i => i.principal);
+  const main = cena && mealItems(cena, prefs).find(i => i.principal);
   const ing = main && ingredientById(main.ingredientId);
   if (ing && ing.proteinG > 0) {
     const perUnit = ing.unit === 'ud' ? ing.proteinG : ing.proteinG / 100;
@@ -60,7 +60,7 @@ export function proteinNudge(meals: NudgeMeal[], outs: MealOut[], targetG: numbe
     return `${head}: sube la cena: +${qty} ${ing.unit} de ${ing.nombre.toLowerCase()}.`;
   }
   const wpi = ingredientById('proteina_wpi')!;
-  return `${head}: añade ${Math.ceil(gap / (wpi.proteinG / 100) / 5) * 5} g de proteína en polvo al batido o a un vaso de leche.`;
+  return `${head}: añade ${Math.ceil(gap / (wpi.proteinG / 100) / 5) * 5} g de proteína en polvo al batido o a un vaso de leche${prefs.sinLactosa ? ' sin lactosa' : ''}.`;
 }
 
 // ── Estimación con Claude (función estimate-meal) ────────────────────────────

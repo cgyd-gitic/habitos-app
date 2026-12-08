@@ -63,6 +63,7 @@ describe('EntrenoScreen', () => {
     expect(box).toHaveTextContent('Pierna 2');
     expect(box).toHaveTextContent('Glúteo 2');
     expect(box).toHaveTextContent('Hombro/brazo 3');
+    expect(box).toHaveTextContent('Últimas 48 h · ayer y hoy');
   });
 
   it('un WOD confirmado se puede editar y borrar', async () => {
