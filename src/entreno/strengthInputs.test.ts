@@ -36,3 +36,9 @@ test('strengthInputs: 48 h, historial solo hechas, sueño y jornada larga', () =
   expect(i.longDay).toBe('cirugía');
   expect(i.weekVolume.every(e => e.day >= '2026-12-07' && e.day <= '2026-12-13')).toBe(true);
 });
+
+test('strengthInputs: en un congreso toma su equipamiento; fuera de congreso, el del box', () => {
+  const acts = [{ id: 'c', day: '2026-12-10', kind: 'congreso' as const, optional: false, blockId: 'b', details: { equipment: 'mancuernas', travel: true } }];
+  expect(strengthInputs('2026-12-10', data({ acts })).equipment).toBe('mancuernas');
+  expect(strengthInputs('2026-12-10', data()).equipment).toBeNull();
+});

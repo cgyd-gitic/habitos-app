@@ -4,6 +4,28 @@ import { GROUPS, PATTERNS } from './wodParse';
 
 const SLOTS: Slot[] = ['principal_pierna', 'principal_gluteo', 'hombro', 'biceps', 'triceps', 'acc_pierna', 'acc_gluteo'];
 
+describe('catálogo por equipamiento (congresos)', () => {
+  const BOX_ONLY = /barra|rack|kettlebell|anillas|GHD|trineo|banda|disco/i;
+  it('con mancuernas o gimnasio de hotel, cada hueco tiene opción y ninguna pide material de box', () => {
+    for (const eq of ['mancuernas', 'gimnasio'] as const) for (const s of SLOTS) {
+      const opts = optionsFor(s, false, eq);
+      expect(opts.length, `${eq} ${s}`).toBeGreaterThanOrEqual(1);
+      for (const o of opts) expect(o.material, o.id).not.toMatch(BOX_ONLY);
+    }
+  });
+  it('sin material, cada hueco tiene opción y todas son de peso corporal', () => {
+    for (const s of SLOTS) {
+      const opts = optionsFor(s, false, 'nada');
+      expect(opts.length, s).toBeGreaterThanOrEqual(1);
+      for (const o of opts) { expect(o.carga, o.id).toBe('corporal'); expect(o.kit, o.id).toBe('nada'); }
+    }
+  });
+  it('en el box no salen los ejercicios pensados para viaje', () => {
+    for (const s of SLOTS) for (const o of optionsFor(s, false)) expect(o.viaje, o.id).toBeFalsy();
+    expect(CATALOG.some(e => e.viaje)).toBe(true);
+  });
+});
+
 describe('catálogo de fuerza', () => {
   it('cada hueco tiene al menos 3 opciones', () => {
     for (const s of SLOTS) expect(optionsFor(s, false).length, s).toBeGreaterThanOrEqual(3);

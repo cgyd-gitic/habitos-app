@@ -186,6 +186,26 @@ describe('buildSession', () => {
     expect(by(1)).toEqual([5]);
     expect(t.find(e => e.hueco === 5)!.motivos.some(m => /60 min/.test(m))).toBe(true);
   });
+  it('congreso sin material: todos los ejercicios y sus opciones a peso corporal, y lo dice', () => {
+    const s = buildSession(inp({ longDay: 'congreso', equipment: 'nada', last48: [vol('hombro_brazo', 3)] }));
+    for (const e of s.ejercicios) {
+      expect(byId(e.id)!.kit, e.id).toBe('nada');
+      for (const o of e.opciones) expect(byId(o)!.kit, o).toBe('nada');
+      expect(e.kg).toBeNull();
+    }
+    expect(s.cabecera).toContain('Congreso sin material: ejercicios con tu peso corporal.');
+    expect(s.suave).toBe('congreso');
+  });
+  it('congreso con mancuernas: nada de barra ni rack, y las laterales siguen valiendo', () => {
+    const s = buildSession(inp({ longDay: 'congreso', equipment: 'mancuernas', last48: [vol('hombro_brazo', 3)] }));
+    for (const e of s.ejercicios) expect(['mancuernas', 'nada'], e.id).toContain(byId(e.id)!.kit);
+    expect(one(s, 3).id).toBe(LATERAL_ID);
+    expect(s.cabecera).toContain('Congreso con mancuernas: ejercicios con mancuernas o sin material.');
+  });
+  it('sin material y con carga pesada en 48 h, sigue habiendo ejercicio en cada hueco', () => {
+    const s = buildSession(inp({ equipment: 'nada', last48: [vol('pierna', 6, { pattern: 'sentadilla', blockType: 'fuerza' })] }));
+    expect(s.ejercicios.length).toBeGreaterThanOrEqual(5);
+  });
   it('sin WOD en la semana lo dice en la cabecera', () => {
     expect(buildSession(inp({ weekVolume: [] })).cabecera).toContain('Sin WOD esta semana: volumen 0.');
   });

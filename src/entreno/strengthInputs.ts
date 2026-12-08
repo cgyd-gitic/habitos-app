@@ -1,7 +1,7 @@
 // Junta los datos de Entreno en las entradas del planificador de fuerza.
 import { between, type VolumeExercise } from '@domain/volume.ts';
 import { longDayReason, sessionToVolume, type StrengthInputs } from '@domain/strengthPlan.ts';
-import { shiftDay } from '@domain/week.ts';
+import { shiftDay, type Equipment } from '@domain/week.ts';
 import { toVolume, type EntrenoData, type StrengthSessionView } from '../data/entrenoRepo';
 
 const weekEnd = (d: EntrenoData) => shiftDay(d.weekStart, 6);
@@ -20,6 +20,14 @@ export function weekVolumeWithStrength(data: EntrenoData): VolumeExercise[] {
   return between(allVolume(data), data.weekStart, weekEnd(data));
 }
 
+/** Equipamiento del congreso de ese día (null si no hay congreso: se entrena en el box). */
+function congressEquipment(day: string, data: EntrenoData): Equipment | null {
+  const c = data.acts.find(a => a.day === day && a.kind === 'congreso');
+  if (!c) return null;
+  const eq = (c.details as { equipment?: Equipment }).equipment;
+  return eq === 'gimnasio' || eq === 'mancuernas' || eq === 'nada' ? eq : 'nada';
+}
+
 export function strengthInputs(day: string, data: EntrenoData): StrengthInputs {
   const vol = allVolume(data);
   return {
@@ -29,5 +37,6 @@ export function strengthInputs(day: string, data: EntrenoData): StrengthInputs {
     history: data.strength.filter(s => s.status === 'hecha').map(s => ({ day: s.day, plan: s.plan, sets: s.sets })),
     sleepMin: data.sleepByDay[day] ?? null,
     longDay: longDayReason(day, data.acts, data.workEnd),
+    equipment: congressEquipment(day, data),
   };
 }

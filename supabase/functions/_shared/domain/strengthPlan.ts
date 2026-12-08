@@ -4,7 +4,7 @@ import { byPriority, effectiveSets, TARGET, type Priority, type VolumeExercise }
 import type { Group, Pattern } from './wodParse.ts';
 import { byId, LATERAL_ID, optionsFor, type CatalogExercise, type Slot } from './strengthCatalog.ts';
 import { suggestLoad, type LoggedSet, type PastSession } from './strengthProgress.ts';
-import { shiftDay, weekdayOf } from './week.ts';
+import { shiftDay, weekdayOf, type Equipment } from './week.ts';
 
 export interface PlannedExercise {
   hueco: 1 | 2 | 3 | 4 | 5; slot: Slot; id: string; nombre: string; grupos: Group[]; patron: Pattern;
@@ -47,7 +47,17 @@ export function sessionToVolume(day: string, plan: SessionPlan, sets: LoggedSet[
 // ---- Reglas de la sesión ----
 
 export interface PastStrength extends PastSession { plan: SessionPlan }
-export interface StrengthInputs { day: string; weekVolume: VolumeExercise[]; last48: VolumeExercise[]; history: PastStrength[]; sleepMin: number | null; longDay: string | null }
+export interface StrengthInputs {
+  day: string; weekVolume: VolumeExercise[]; last48: VolumeExercise[]; history: PastStrength[]; sleepMin: number | null; longDay: string | null;
+  /** Equipamiento del congreso de ese día; null o ausente = en el box. */
+  equipment?: Equipment | null;
+}
+
+const EQUIPMENT_NOTE: Record<Equipment, string> = {
+  nada: 'Congreso sin material: ejercicios con tu peso corporal.',
+  mancuernas: 'Congreso con mancuernas: ejercicios con mancuernas o sin material.',
+  gimnasio: 'Congreso con gimnasio de hotel: ejercicios con mancuernas o sin material.',
+};
 
 const WARMUP_MIN = 8, WORK_S = 40, MAX_MIN = 60, MIN_SETS = 2, MAX_SETS = 5, HEAVY_48 = 3, SLEEP_SOFT_MIN = 360;
 const LABEL: Record<Priority, string> = { pierna: 'Pierna', gluteo: 'Glúteo', hombro_brazo: 'Hombro/brazo' };
@@ -114,13 +124,19 @@ export function buildSession(i: StrengthInputs): SessionPlan {
   const nonAxial = heavy >= HEAVY_48;
   const backNote = `En las últimas 48 h hubo ${n(heavy)} series pesadas de sentadilla o bisagra: ejercicio sin carga en la espalda.`;
 
+  const equipment = i.equipment ?? null;
   const pick = (slot: Slot, hueco: PlannedExercise['hueco'], motivos: string[], avoid?: string): PlannedExercise => {
-    let opts = optionsFor(slot, nonAxial && (hueco === 1 || hueco === 2 || hueco === 5)).map(c => c.id);
+    let opts = optionsFor(slot, nonAxial && (hueco === 1 || hueco === 2 || hueco === 5), equipment).map(c => c.id);
     if (avoid && opts.length > 1 && opts[0] === avoid) opts = [...opts.slice(1), avoid];
     const m = [...motivos];
     if (nonAxial && (hueco === 1 || hueco === 2 || hueco === 5)) m.push(backNote);
     return plannedFrom(byId(opts[0])!, hueco, slot, opts, m);
   };
+
+  // Elevaciones laterales necesitan mancuernas: sin material, el ejercicio de hombro que haya.
+  const lateralOr = (hueco: PlannedExercise['hueco'], m: string): PlannedExercise =>
+    equipment === 'nada' ? pick('hombro', hueco, [m.replace(/elevaciones laterales en vez de press/, 'versión sin material')])
+      : plannedFrom(byId(LATERAL_ID)!, hueco, 'hombro', [LATERAL_ID], [m]);
 
   // Pierna y glúteo mandan; pero si los dos ya pasan de 20 y hombro/brazo no, hoy manda hombro/brazo
   // y la pierna se queda en un accesorio corto. Si solo uno pasa de 20, no lleva segundo principal.
@@ -135,7 +151,7 @@ export function buildSession(i: StrengthInputs): SessionPlan {
   let h1: PlannedExercise;
   if (upperFirst) {
     const upperWhy = `Pierna (${n(prio.pierna)}) y glúteo (${n(prio.gluteo)}) ya pasan de ${TARGET.max} series esta semana: hoy manda hombro/brazo (${n(prio.hombro_brazo)}).`;
-    const lateral = (hueco: PlannedExercise['hueco'], m: string) => plannedFrom(byId(LATERAL_ID)!, hueco, 'hombro', [LATERAL_ID], [m]);
+    const lateral = (hueco: PlannedExercise['hueco'], m: string) => lateralOr(hueco, m);
     const upper = shoulder >= HEAVY_48
       ? [lateral(3, `${upperWhy} El hombro ya hizo ${n(shoulder)} series en las últimas 48 h: elevaciones laterales en vez de press.`)]
       : [pick('hombro', 1, [upperWhy]), lateral(3, 'Segundo de hombro, más ligero.')];
@@ -153,7 +169,7 @@ export function buildSession(i: StrengthInputs): SessionPlan {
     if (avoid && h1.id !== avoid) h1.motivos.push(`No repite ${lastMain!.nombre}, el principal de la última sesión.`);
     const h2 = pick(MAIN[other], 2, [`${LABEL[other]} lleva ${n(prio[other])} series esta semana: segundo principal.`]);
     const h3 = shoulder >= HEAVY_48
-      ? plannedFrom(byId(LATERAL_ID)!, 3, 'hombro', [LATERAL_ID], [`El hombro ya hizo ${n(shoulder)} series en las últimas 48 h: elevaciones laterales en vez de press.`])
+      ? lateralOr(3, `El hombro ya hizo ${n(shoulder)} series en las últimas 48 h: elevaciones laterales en vez de press.`)
       : pick('hombro', 3, [`Hombro/brazo lleva ${n(prio.hombro_brazo)} series esta semana (objetivo ${TARGET.min}–${TARGET.max}).`]);
     ex = otherOver ? [h1, h3, h4b, h4t, h5] : [h1, h2, h3, h4b, h4t, h5];
     if (otherOver) plusOne(h3, `+1 serie: ${LABEL[other].toLowerCase()} ya pasa de ${TARGET.max} esta semana y hoy no lleva segundo principal.`);
@@ -190,6 +206,7 @@ export function buildSession(i: StrengthInputs): SessionPlan {
 
   const cabecera: string[] = [];
   if (suave) cabecera.push(`Versión suave: ${suave}.`);
+  if (equipment) cabecera.push(EQUIPMENT_NOTE[equipment]);
   cabecera.push(i.weekVolume.length
     ? `Semana: pierna ${n(prio.pierna)} · glúteo ${n(prio.gluteo)} · hombro/brazo ${n(prio.hombro_brazo)} series.`
     : 'Sin WOD esta semana: volumen 0.');
