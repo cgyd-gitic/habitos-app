@@ -133,6 +133,8 @@ export const demoHoySource: HoySource = {
       meTime: (store.meTime.get(ws) ?? []).map(m => ({ day: m.day, start: m.start, label: m.label })),
       fallbackWeightKg: 78,
       supplements: demoSupps, supplementLogs: suppLogs,
+      menu: (await demoComidaDeps.load(ws)).plan,
+      nextMenu: (await demoComidaDeps.load(shiftDay(ws, 7))).plan,
     };
   },
   async acceptMove() { /* en demo no se guarda */ },

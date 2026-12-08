@@ -92,3 +92,36 @@ test('Hoy calcula el gasto aproximado con el perfil y la energía activa de Salu
     healthDays: [{ day: '2026-12-08', steps: 9000, active_kcal: 600 }, { day: '2026-12-01', weight_kg: 80 }] as never });
   expect(d.energy).toEqual({ bmr: 1743, active: 600, source: 'salud', total: 2517 });
 });
+
+describe('comidas del menú', () => {
+  const DAYS = Array.from({ length: 7 }, (_, i) => shiftDay('2026-12-07', i));
+  const menu = (ws: string, frozenDays: string[]) => ({
+    version: 1, weekStart: ws, days: Array.from({ length: 7 }, (_, i) => {
+      const day = shiftDay(ws, i);
+      return { day, meals: [
+        { slot: 'comida', recipeId: 'bolonesa_pavo', factor: 1, origen: frozenDays.includes(day) ? 'congelador' : 'nevera', proteinG: 40, kcal: 600 },
+        { slot: 'cena', recipeId: 'salmon_papillote', factor: 1, origen: 'fresco', proteinG: 35, kcal: 500 },
+      ] };
+    }),
+  }) as unknown as import('@domain/menuPlan.ts').MenuPlan;
+
+  test('lista las comidas de hoy con su nombre y origen', () => {
+    const d = composeHoyData({ ...base, menu: menu('2026-12-07', []) });
+    expect(d.meals).toEqual([
+      { slot: 'comida', nombre: 'Pasta con boloñesa de pavo', origen: 'nevera', recipeId: 'bolonesa_pavo', variationId: undefined, factor: 1, hidratoFactor: undefined },
+      { slot: 'cena', nombre: 'Salmón en papillote con judías verdes', origen: 'fresco', recipeId: 'salmon_papillote', variationId: undefined, factor: 1, hidratoFactor: undefined },
+    ]);
+  });
+  test('sin menú no hay comidas', () => {
+    expect(composeHoyData(base).meals).toBeNull();
+  });
+  test('thawTonight si mañana hay comida del congelador', () => {
+    expect(composeHoyData({ ...base, menu: menu('2026-12-07', [DAYS[2]]) }).thawTonight).toBe(true);
+    expect(composeHoyData({ ...base, menu: menu('2026-12-07', [DAYS[3]]) }).thawTonight).toBe(false);
+  });
+  test('el domingo mira el menú de la semana siguiente, y sin él es false', () => {
+    const sun = { ...base, day: '2026-12-13', menu: menu('2026-12-07', []) };
+    expect(composeHoyData({ ...sun, nextMenu: menu('2026-12-14', ['2026-12-14']) }).thawTonight).toBe(true);
+    expect(composeHoyData(sun).thawTonight).toBe(false);
+  });
+});

@@ -72,6 +72,12 @@ test('Generar semana guarda y muestra el número de avisos', async () => {
   expect(gen).toHaveBeenCalledWith('2026-12-07');
 });
 
+test('si también se generó el menú, el estado lo dice', async () => {
+  renderSemana(TEMPLATE_WEEK, { generateWeek: vi.fn().mockResolvedValue({ count: 12, menu: true }) });
+  await userEvent.click(await screen.findByRole('button', { name: /Generar semana/ }));
+  expect(await screen.findByText('Semana lista · 12 avisos y menú')).toBeVisible();
+});
+
 test('una cirugía arrastrada se guarda como cabecera con 6 días de seguimiento', async () => {
   const deps = renderSemana(EMPTY_WEEK);
   await keyboardDrag(await screen.findByRole('button', { name: 'Cirugía' }), screen.getByTestId('day-2026-12-09'));

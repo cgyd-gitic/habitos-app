@@ -32,7 +32,7 @@ export function RecipesView({ plan, onOpen, onSwapBase, onSwapCena, busy }: {
         ))}
         {b.items.length > 0 && <>
           <p className="cm-dest">{b.destino}</p>
-          <p className="muted">~{b.minContigo} min contigo · el horno, el robot y la air fryer trabajan a la vez</p>
+          <p className="muted">~{b.minContigo} min contigo · ~{b.minSolo} min solo</p>
           <ol className="cm-steps">{b.pasos.map(p => <li key={p}>{p}</li>)}</ol>
         </>}
       </section>

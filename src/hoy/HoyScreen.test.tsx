@@ -156,3 +156,28 @@ test('con deps.ask se ve la tarjeta de Claude', () => {
   renderHoy({ ask: vi.fn() });
   expect(screen.getByLabelText('Pregunta a Claude')).toBeInTheDocument();
 });
+
+const MEALS: NonNullable<HoyData['meals']> = [
+  { slot: 'comida', nombre: 'Pasta con boloñesa de pavo', origen: 'nevera', recipeId: 'bolonesa_pavo', factor: 1 },
+  { slot: 'cena', nombre: 'Salmón en papillote con judías verdes', origen: 'fresco', recipeId: 'salmon_papillote', factor: 1 },
+];
+
+test('con menú, «Comidas de hoy» lista las comidas con su origen y abre la receta', async () => {
+  renderHoy({ meals: MEALS });
+  const card = screen.getByRole('region', { name: 'Comidas de hoy' });
+  expect(card).toHaveTextContent('Comida');
+  expect(card).toHaveTextContent('nevera');
+  expect(card).toHaveTextContent('fresco');
+  await userEvent.click(screen.getByRole('button', { name: /Salmón en papillote/ }));
+  expect(screen.getByRole('dialog', { name: 'Salmón en papillote con judías verdes' })).toBeInTheDocument();
+});
+
+test('sin menú no hay tarjeta de comidas', () => {
+  renderHoy({ meals: null });
+  expect(screen.queryByRole('region', { name: 'Comidas de hoy' })).toBeNull();
+});
+
+test('si mañana toca tupper congelado, avisa esta noche', () => {
+  renderHoy({ meals: MEALS, thawTonight: true });
+  expect(screen.getByText('Esta noche: pasa el tupper de mañana al frigorífico')).toBeInTheDocument();
+});

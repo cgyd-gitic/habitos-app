@@ -167,9 +167,9 @@ export function SemanaScreen({ weekStart: initialWeek, today = madridToday(), de
     try {
       await deps.saveWeek(weekStart, [...items, ...ownBlocks()], contexts);
       await deps.saveMeTime?.(weekStart, meTime);
-      const { count } = await deps.generateWeek(weekStart);
+      const { count, menu } = await deps.generateWeek(weekStart);
       setDirty(false);
-      setStatus(`Semana lista · ${count} avisos programados`);
+      setStatus(menu ? `Semana lista · ${count} avisos y menú` : `Semana lista · ${count} avisos programados`);
     } catch (e) {
       setStatus(`No se pudo generar: ${(e as Error).message}`);
     } finally { setBusy(false); }

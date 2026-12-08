@@ -33,3 +33,9 @@
 .readiness.baja svg { color: #9a3d00; }
 .readiness-learn { margin-bottom: 4px; }
 .energy { margin-top: 8px; font-size: 13px; line-height: 1.4; }
+
+.meal { gap: 8px; }
+.meal-slot { flex: 0 0 92px; font-size: 12px; }
+.meal-name { flex: 1; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); cursor: pointer; }
+button.meal-name { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.thaw { background: #e3eefc; color: #1d4f91; border-radius: 10px; padding: 8px 10px; font-size: 14px; font-weight: 600; margin: 6px 0; }

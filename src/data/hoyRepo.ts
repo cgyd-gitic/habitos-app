@@ -11,6 +11,8 @@ import { trainingMinutes, waterTargetMl } from '@domain/notifications.ts';
 import { detectMismatches, personsDue, weeklyBalance } from '@domain/today.ts';
 import type { HealthDailyRow, HealthWorkoutRow } from '@domain/health.ts';
 import type { HoyData } from '../hoy/HoyScreen';
+import type { MenuPlan } from '@domain/menuPlan.ts';
+import { mealName } from '../comida/format';
 import { loadWeek, loadTemplate, saveWeek, type LoadedWeek } from './weekRepo';
 import { supabaseDb, type DbPort } from './db';
 import { enqueue, flush } from './offlineQueue';
@@ -23,6 +25,8 @@ export interface HoyRaw {
   supplements?: Supplement[]; supplementLogs?: { supplement_id: string; day: string }[];
   wake?: string; disconnect?: string;
   profile?: { sex: 'm' | 'f' | null; heightCm: number | null; birthYear: number | null };
+  /** Menú de esta semana y, solo en domingo, el de la siguiente (para el aviso de descongelar). */
+  menu?: MenuPlan | null; nextMenu?: MenuPlan | null;
 }
 
 export const weekStartOf = (day: string) => format(startOfWeek(parseISO(day), { weekStartsOn: 1 }), 'yyyy-MM-dd');
@@ -65,12 +69,25 @@ export function composeHoyData(r: HoyRaw): HoyData {
       activity: todayActivity(r.workouts, r.day),
     },
     balance: weeklyBalance(acts, r.workouts.filter(w => w.start_at.slice(0, 10) >= ws), r.meTime.filter(m => m.day >= ws)),
+    meals: r.menu ? (r.menu.days.find(d => d.day === r.day)?.meals ?? []).map(m => ({
+      slot: m.slot, nombre: mealName(m), origen: m.origen, recipeId: m.recipeId, variationId: m.variationId, factor: m.factor, hidratoFactor: m.hidratoFactor,
+    })) : null,
+    dietPrefs: r.menu?.inputs?.prefs,
+    thawTonight: thawTonight(r),
   };
+}
+
+function thawTonight(r: HoyRaw): boolean {
+  const tomorrow = shiftDay(r.day, 1);
+  const plan = weekStartOf(tomorrow) === weekStartOf(r.day) ? r.menu : r.nextMenu;
+  return !!plan?.days.find(d => d.day === tomorrow)?.meals.some(m => m.origen === 'congelador');
 }
 
 export async function loadHoyRaw(day: string, db: DbPort = supabaseDb): Promise<HoyRaw> {
   const ws = weekStartOf(day);
-  const [week, template, healthDays, workouts, waterLogs, persons, contacts, meTime, settings, supplements, supplementLogs] = await Promise.all([
+  const nextWs = shiftDay(ws, 7);
+  const isSunday = weekStartOf(shiftDay(day, 1)) === nextWs;
+  const [week, template, healthDays, workouts, waterLogs, persons, contacts, meTime, settings, supplements, supplementLogs, menus] = await Promise.all([
     loadWeek(ws, db), loadTemplate(db),
     db.select('health_daily', { gte: { day: shiftDay(day, -60) } }),
     db.select('health_workout', { gte: { start_at: `${ws}T00:00:00Z` } }),
@@ -80,7 +97,9 @@ export async function loadHoyRaw(day: string, db: DbPort = supabaseDb): Promise<
     db.select('settings'),
     db.select('supplement'),
     db.select('supplement_log', { eq: { day } }),
+    db.select('meal_plan', { gte: { week_start: ws }, lte: { week_start: isSunday ? nextWs : ws } }).catch(() => []),
   ]);
+  const menuOf = (w: string) => (menus.find(m => m.week_start === w)?.plan as MenuPlan | undefined) ?? null;
   return {
     day, week, template, healthDays: healthDays as unknown as HealthDailyRow[], workouts: workouts as unknown as HealthWorkoutRow[],
     waterLogs: waterLogs as HoyRaw['waterLogs'], persons: persons as HoyRaw['persons'], contacts: contacts as HoyRaw['contacts'],
@@ -94,6 +113,7 @@ export async function loadHoyRaw(day: string, db: DbPort = supabaseDb): Promise<
       heightCm: settings[0]?.height_cm != null ? Number(settings[0].height_cm) : null,
       birthYear: settings[0]?.birth_year != null ? Number(settings[0].birth_year) : null,
     },
+    menu: menuOf(ws), nextMenu: isSunday ? menuOf(nextWs) : null,
   };
 }
 

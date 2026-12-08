@@ -12,7 +12,11 @@ import type { Point } from '@domain/healthSeries.ts';
 import type { Readiness } from '@domain/patterns.ts';
 import type { DailyEnergy } from '@domain/energy.ts';
 import { AskClaudeCard } from './AskClaudeCard';
-import { Activity as ActivityIcon, BatteryLow, BatteryFull, BatteryMedium, BellOff, Droplets, HeartPulse, Moon, Pill, Scale, Users, Watch, type LucideIcon } from 'lucide-react';
+import type { DietPrefs, Origen, Slot } from '@domain/menuPlan.ts';
+import { DEFAULT_DIET } from '@domain/menuPlan.ts';
+import { RecipeSheet } from '../comida/RecipeSheet';
+import { SLOT_LABEL } from '../comida/format';
+import { Activity as ActivityIcon, UtensilsCrossed, BatteryLow, BatteryFull, BatteryMedium, BellOff, Droplets, HeartPulse, Moon, Pill, Scale, Users, Watch, type LucideIcon } from 'lucide-react';
 import { chipLabel } from '../semana/DayRow';
 import { BarChart, LineChart, dayLabel, longDay } from './charts';
 import './hoy.css';
@@ -30,7 +34,13 @@ export interface HoyData {
   readiness?: Readiness;
   /** null = falta perfil; undefined = no aplica (demo antigua, tests). */
   energy?: DailyEnergy | null;
+  /** Comidas de hoy según el menú; null = sin menú esta semana. */
+  meals?: HoyMeal[] | null;
+  dietPrefs?: DietPrefs;
+  /** Mañana se come un tupper del congelador. */
+  thawTonight?: boolean;
 }
+export interface HoyMeal { slot: Slot; nombre: string; origen: Origen; recipeId?: string; variationId?: string; factor: number; hidratoFactor?: number }
 export interface HoyCharts {
   steps: Point[]; sleep: Point[]; rhr: Point[]; hrv: Point[];
   weeklyWeight: { weekStart: string; kg: number | null }[];
@@ -102,6 +112,7 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
   const [caffeine, setCaffeine] = useState(data.caffeineMg);
   const [showDrinks, setShowDrinks] = useState(false);
   const [drinkHint, setDrinkHint] = useState('');
+  const [meal, setMeal] = useState<HoyMeal | null>(null);
   const [dismissed, setDismissed] = useState<number[]>([]);
   const [contacted, setContacted] = useState<string[]>([]);
   const [taken, setTaken] = useState<string[]>(() => data.supplements.filter(x => x.taken).map(x => x.id));
@@ -233,6 +244,21 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
             <LineChart title="VFC, 14 días" format={v => `${Math.round(v)} ms`} {...daySeries(c.hrv, 'd MMM')} /></>}
         </div>
       )}
+
+      {data.meals && data.meals.length > 0 && (
+        <section className="card" aria-labelledby="hoy-meals">
+          <div className="t" id="hoy-meals"><UtensilsCrossed size={15} strokeWidth={2} aria-hidden="true" />Comidas de hoy</div>
+          {data.thawTonight && <p className="thaw">Esta noche: pasa el tupper de mañana al frigorífico</p>}
+          {data.meals.map((m, i) => (
+            <div className="line meal" key={`${m.slot}-${i}`}>
+              <span className="muted meal-slot">{SLOT_LABEL[m.slot]}</span>
+              {m.recipeId ? <button type="button" className="meal-name" onClick={() => setMeal(m)}>{m.nombre}</button> : <span className="meal-name">Fuera</span>}
+              {(m.slot === 'comida' || m.slot === 'cena') && m.origen !== 'fuera' && <span className="chip">{m.origen}</span>}
+            </div>
+          ))}
+        </section>
+      )}
+      {meal && <RecipeSheet meal={meal} prefs={data.dietPrefs ?? DEFAULT_DIET} onClose={() => setMeal(null)} />}
 
       {data.supplements.length > 0 && (
         <div className="card">
