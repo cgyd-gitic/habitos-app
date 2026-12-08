@@ -123,6 +123,19 @@ test('añadir un suplemento sugerido (con evidencia) en un toque', async () => {
   expect(await screen.findByText('Creatina monohidrato · 3–5 g')).toBeVisible();
 });
 
+test('cada suplemento sugerido enlaza a su evidencia, también una vez añadido', async () => {
+  const add = vi.fn(async (x: { name: string; dose: string; moment: string }) => ({ id: 's1', active: true, ...x }));
+  renderAjustes({ addSupplement: add as AjustesDeps['addSupplement'] });
+  const link = await screen.findByRole('link', { name: 'Ver evidencia de Creatina monohidrato' });
+  expect(link).toHaveAttribute('href', 'https://doi.org/10.1186/s12970-017-0173-z');
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(screen.getByRole('link', { name: 'Ver evidencia de Vitamina D3' })).toHaveAttribute('href', 'https://doi.org/10.1210/clinem/dgae290');
+  await userEvent.click(screen.getByRole('button', { name: /Añadir Creatina monohidrato/ }));
+  expect(await screen.findByText('Creatina monohidrato · 3–5 g')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Ver evidencia de Creatina monohidrato' })).toBeVisible();
+});
+
 test('añadir un suplemento propio con su momento', async () => {
   const add = vi.fn(async (x: { name: string; dose: string; moment: string }) => ({ id: 's2', active: true, ...x }));
   renderAjustes({ addSupplement: add as AjustesDeps['addSupplement'] });

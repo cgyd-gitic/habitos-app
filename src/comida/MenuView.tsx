@@ -7,6 +7,10 @@ export function MenuView({ plan, onOpen, onSwapCena, busy }: { plan: MenuPlan; o
     <>
       {!showKcal && <p className="muted cm-note">Completa sexo, altura y año de nacimiento para ajustar calorías</p>}
       {showKcal && <p className="muted cm-note">Objetivo diario: ~{thousands(plan.inputs.targets.kcal!)} kcal{plan.inputs.kcalAdjust ? ` (${plan.inputs.kcalAdjust > 0 ? '+' : ''}${plan.inputs.kcalAdjust} por la revisión)` : ''} · {plan.inputs.targets.proteinG} g proteína</p>}
+      <p className="muted cm-note cm-ref">
+        Proteína: 1,6–2,2 g por kg al día para ganar músculo (Morton et al., Br J Sports Med 2018) ·{' '}
+        <a href="https://doi.org/10.1136/bjsports-2017-097608" target="_blank" rel="noopener noreferrer">Por qué esta proteína</a>
+      </p>
       {plan.days.map(d => {
         const p = d.meals.reduce((s, m) => s + m.proteinG, 0), k = d.meals.reduce((s, m) => s + m.kcal, 0);
         const id = `cm-day-${d.day}`;

@@ -8,14 +8,34 @@ export const MOMENT_LABELS: Record<SupplementMoment, string> = {
   comida: 'Comida', cena: 'Cena', dormir: 'Antes de dormir',
 };
 
-/** Sugerencias del diseño §8.2 (información con evidencia, no prescripción). */
-export const SUGGESTIONS: (NewSupplement & { why: string })[] = [
-  { name: 'Creatina monohidrato', dose: '3–5 g', moment: 'post_entreno', why: 'fuerza y masa muscular · evidencia sólida' },
-  { name: 'Omega-3 (algas o pescado)', dose: '1–2 g EPA+DHA', moment: 'comida', why: 'si comes poco pescado · evidencia moderada' },
-  { name: 'Vitamina D3', dose: '1000–2000 UI', moment: 'comida', why: 'solo si la analítica sale baja' },
-  { name: 'Psyllium', dose: '5–10 g', moment: 'cena', why: 'tránsito intestinal · evidencia moderada' },
-  { name: 'Magnesio glicinato', dose: '200–400 mg', moment: 'dormir', why: 'sueño si la ingesta es baja · evidencia limitada' },
+/**
+ * Sugerencias del diseño §8.2 (información con evidencia, no prescripción). Cada referencia se comprobó en
+ * Crossref (título, revista, año y primer autor) y enlaza por DOI.
+ */
+export const SUGGESTIONS: (NewSupplement & { why: string; ref: { cita: string; url: string } })[] = [
+  { name: 'Creatina monohidrato', dose: '3–5 g', moment: 'post_entreno', why: 'fuerza y masa muscular · evidencia sólida',
+    ref: { cita: 'Kreider et al., J Int Soc Sports Nutr 2017 (posición de la ISSN)', url: 'https://doi.org/10.1186/s12970-017-0173-z' } },
+  { name: 'Omega-3 (algas o pescado)', dose: '1–2 g EPA+DHA', moment: 'comida', why: 'si comes poco pescado · evidencia moderada',
+    ref: { cita: 'Abdelhamid et al., Cochrane 2020 (efecto cardiovascular modesto)', url: 'https://doi.org/10.1002/14651858.CD003177.pub5' } },
+  { name: 'Vitamina D3', dose: '1000–2000 UI', moment: 'comida', why: 'solo si la analítica sale baja',
+    ref: { cita: 'Demay et al., guía de la Endocrine Society, J Clin Endocrinol Metab 2024', url: 'https://doi.org/10.1210/clinem/dgae290' } },
+  { name: 'Psyllium', dose: '5–10 g', moment: 'cena', why: 'tránsito intestinal · evidencia moderada',
+    ref: { cita: 'McRorie, Nutrition Today 2015', url: 'https://doi.org/10.1097/NT.0000000000000082' } },
+  { name: 'Magnesio glicinato', dose: '200–400 mg', moment: 'dormir', why: 'sueño si la ingesta es baja · evidencia limitada',
+    ref: { cita: 'Mah y Pitre, BMC Complement Med Ther 2021 (metaanálisis en mayores)', url: 'https://doi.org/10.1186/s12906-021-03297-z' } },
 ];
+
+const refFor = (name: string) => SUGGESTIONS.find(x => x.name.toLowerCase() === name.toLowerCase())?.ref;
+
+function EvidenceLink({ name }: { name: string }) {
+  const ref = refFor(name);
+  if (!ref) return null;
+  return (
+    <a className="supp-ref" href={ref.url} target="_blank" rel="noopener noreferrer" aria-label={`Ver evidencia de ${name}`} title={ref.cita}>
+      Ver evidencia
+    </a>
+  );
+}
 
 export function SupplementsCard({ items, onAdd, onRemove }: {
   items: Supplement[]; onAdd: (s: NewSupplement) => Promise<void>; onRemove: (id: string) => Promise<void>;
@@ -38,7 +58,7 @@ export function SupplementsCard({ items, onAdd, onRemove }: {
       {items.length === 0 && <p className="muted">Te aviso a la hora de cada momento (agrupados). En cirugía, dentro del aviso de comida.</p>}
       {items.map(s => (
         <div className="line" key={s.id}>
-          <span>{s.dose ? `${s.name} · ${s.dose}` : s.name}</span>
+          <span>{s.dose ? `${s.name} · ${s.dose}` : s.name} <EvidenceLink name={s.name} /></span>
           <span className="muted">{MOMENT_LABELS[s.moment]}</span>
           <button type="button" className="link" aria-label={`Quitar ${s.name}`} onClick={() => onRemove(s.id)}>Quitar</button>
         </div>
@@ -47,10 +67,13 @@ export function SupplementsCard({ items, onAdd, onRemove }: {
       {SUGGESTIONS.some(x => !has(x.name)) && <div className="t" style={{ marginTop: 10 }}>Sugeridos (consúltalo con tu médico)</div>}
       <div className="suggest">
         {SUGGESTIONS.filter(x => !has(x.name)).map(x => (
-          <button key={x.name} type="button" className="sugg" aria-label={`Añadir ${x.name}`}
-            onClick={() => onAdd({ name: x.name, dose: x.dose, moment: x.moment })}>
-            <b>+ {x.name}</b><small>{x.dose} · {MOMENT_LABELS[x.moment].toLowerCase()} · {x.why}</small>
-          </button>
+          <div key={x.name} className="sugg-row">
+            <button type="button" className="sugg" aria-label={`Añadir ${x.name}`}
+              onClick={() => onAdd({ name: x.name, dose: x.dose, moment: x.moment })}>
+              <b>+ {x.name}</b><small>{x.dose} · {MOMENT_LABELS[x.moment].toLowerCase()} · {x.why}</small>
+            </button>
+            <small className="sugg-cite">{x.ref.cita} · <EvidenceLink name={x.name} /></small>
+          </div>
         ))}
       </div>
 

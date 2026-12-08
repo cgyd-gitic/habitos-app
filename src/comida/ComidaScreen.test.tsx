@@ -49,6 +49,7 @@ test('menú: un bloque por día con el origen de la comida, proteína y kcal, y 
 test('arriba del menú sale el objetivo diario con el que se calculó', async () => {
   render(<ComidaScreen deps={deps(mk())} today="2027-01-05" />);
   expect(await screen.findByText('Objetivo diario: ~2.800 kcal · 140 g proteína')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Por qué esta proteína' })).toHaveAttribute('href', 'https://doi.org/10.1136/bjsports-2017-097608');
 });
 
 test('si la revisión de raciones ajustó el objetivo, lo dice', async () => {
