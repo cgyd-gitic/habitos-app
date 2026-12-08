@@ -28,6 +28,6 @@ export function mealName(m: Pick<Meal, 'recipeId' | 'variationId'>): string {
 }
 
 export function fmtQty(qty: number, unit: 'g' | 'ud'): string {
-  if (unit === 'ud') return Number.isInteger(qty) ? String(qty) : String(Math.round(qty * 10) / 10).replace('.', ',');
+  if (unit === 'ud') return `${Number.isInteger(qty) ? qty : String(Math.round(qty * 10) / 10).replace('.', ',')} ud`;
   return `${qty < 10 ? Math.round(qty * 2) / 2 : Math.round(qty / 5) * 5} g`.replace('.', ',');
 }

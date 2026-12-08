@@ -13,3 +13,8 @@ test('sin aceite extra no aparece ese paso', () => {
   render(<RecipeSheet meal={{ recipeId: 'pollo_arroz', variationId: 'pimenton_limon', factor: 1 }} prefs={DEFAULT_DIET} onClose={() => {}} />);
   expect(screen.queryByText(/Al servir, riega/)).toBeNull();
 });
+
+test('lo que va por piezas lleva «ud»', () => {
+  render(<RecipeSheet meal={{ recipeId: 'fajitas_ternera', factor: 1, hidratoFactor: 1.6 }} prefs={DEFAULT_DIET} onClose={() => {}} />);
+  expect(screen.getByText('Tortillas de trigo integrales').nextSibling).toHaveTextContent(/^3 ud$/);
+});
