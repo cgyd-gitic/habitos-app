@@ -95,6 +95,8 @@ Generar semana también prepara el menú: tuppers del domingo para las comidas e
 - **Recetas**: el batch del domingo con sus pasos en orden y las cenas de la semana. «Cambiar» propone otra base u otra cena.
 - **Compra**: la lista por secciones, con las cantidades en envases. Marca lo que ya has cogido.
 
+**Calorías.** El objetivo diario es tu basal + un 10 % de digestión + tu energía activa media de los últimos 14 días en Salud (la pulsera; sin ella, una estimación por pasos), y encima un 10 % para ganar. El basal sale de la masa magra (Katch-McArdle) cuando la báscula ha escrito al menos 3 lecturas de grasa en 14 días; si no, de Mifflin-St Jeor con peso, altura, edad y sexo. No se usa la «energía en reposo» de Salud. Para llegar al objetivo, el menú ajusta en toda la semana la ración de hidratos de comida, cena, batido y tentempiés (entre ×0,7 y ×1,6) y, si aún falta, añade hasta 20 g de aceite de oliva en comida y cena.
+
 En Ajustes → Comida eliges qué excluir, si lo quieres sin lactosa, cada cuánto como mucho quieres pescado y cuántos tuppers caben en tu nevera y en tu congelador. La noche antes de un tupper congelado llega un aviso para pasarlo al frigorífico.
 
 ## Patrones personales

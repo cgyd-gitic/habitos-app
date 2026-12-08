@@ -9,7 +9,8 @@ export interface DietPrefs { exclusiones: Tag[]; sinLactosa: boolean; pescadoCad
 export const DEFAULT_DIET: DietPrefs = { exclusiones: [], sinLactosa: false, pescadoCadaSemanas: 2, neveraTuppers: 4, congeladorTuppers: 6 };
 export type Slot = 'pre' | 'batido' | 'media_manana' | 'comida' | 'merienda' | 'cena' | 'guardia';
 export type Origen = 'nevera' | 'congelador' | 'fresco' | 'sin_cocinar' | 'fuera';
-export interface Meal { slot: Slot; recipeId?: string; variationId?: string; factor: number; hidratoFactor?: number; origen: Origen; proteinG: number; kcal: number }
+/** aceiteG: aceite de oliva añadido a la ración para acercarse a las kcal. */
+export interface Meal { slot: Slot; recipeId?: string; variationId?: string; factor: number; hidratoFactor?: number; aceiteG?: number; origen: Origen; proteinG: number; kcal: number }
 export interface MenuDay { day: string; meals: Meal[] }
 export interface BatchItem { recipeId: string; variationId: string; tuppers: number; days: string[] }
 export interface ShoppingItem { ingredientId: string; nombre: string; section: Section; qty: number; unit: 'g' | 'ud'; label: string }
@@ -40,6 +41,11 @@ function shuffle<T>(xs: T[], r: () => number): T[] {
   return a;
 }
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+/** Comidas cuya ración de hidratos se ajusta a las kcal; el pre (antes de entrenar) y la guardia se quedan fijos. */
+const ENERGY_SLOTS: Slot[] = ['comida', 'cena', 'batido', 'media_manana', 'merienda'];
+const HIDRATO_MAX = 1.6;
+/** Aceite extra por comida o cena, en g (20 g ≈ 180 kcal: dos cucharadas). */
+const ACEITE_MAX = 20;
 const per = (ingredientId: string, qty: number) => {
   const ing = ingredientById(ingredientId)!;
   const k = ing.unit === 'g' ? qty / 100 : qty;
@@ -54,19 +60,22 @@ const swapLactose = (items: RecipeItem[], on: boolean): RecipeItem[] | null => {
   for (const i of items) {
     const ing = ingredientById(i.ingredientId)!;
     if (!ing.tags.includes('lactosa')) { out.push(i); continue; }
-    if (!ing.sinLactosaAlt) return null;
+    if (!ing.sinLactosaAlt) { if (i.opcional) continue; return null; }
     out.push({ ...i, ingredientId: ing.sinLactosaAlt });
   }
   return out;
 };
-const hasExcluded = (items: RecipeItem[], excl: Tag[]) => items.some(i => ingredientById(i.ingredientId)!.tags.some(t => excl.includes(t)));
+const isExcluded = (i: RecipeItem, excl: Tag[]) => ingredientById(i.ingredientId)!.tags.some(t => excl.includes(t));
+const hasExcluded = (items: RecipeItem[], excl: Tag[]) => items.some(i => isExcluded(i, excl));
+/** Quita los ingredientes opcionales excluidos; los obligatorios siguen y hacen caer la receta. */
+const dropOptional = (items: RecipeItem[] | null, excl: Tag[]) => items && items.filter(i => !(i.opcional && isExcluded(i, excl)));
 
 /** Una receta con la sustitución sin lactosa aplicada y sin las variaciones que llevan algo excluido; null si no se puede comer. */
 export function resolveRecipe(r: Recipe, prefs: DietPrefs): Recipe | null {
-  const items = swapLactose(r.items, prefs.sinLactosa);
+  const items = dropOptional(swapLactose(r.items, prefs.sinLactosa), prefs.exclusiones);
   if (!items || hasExcluded(items, prefs.exclusiones)) return null;
   const variations = r.variations?.flatMap(v => {
-    const extra = swapLactose(v.extra, prefs.sinLactosa);
+    const extra = dropOptional(swapLactose(v.extra, prefs.sinLactosa), prefs.exclusiones);
     return extra && !hasExcluded(extra, prefs.exclusiones) ? [{ ...v, extra }] : [];
   });
   if (r.variations && !variations!.length) return null;
@@ -78,15 +87,21 @@ export function allowedRecipes(prefs: DietPrefs): Recipe[] {
 }
 
 /** Ingredientes de una comida ya escalados (para la receta, la compra y las estimaciones). */
-export function mealItems(m: Pick<Meal, 'recipeId' | 'variationId' | 'factor' | 'hidratoFactor'>, prefs: DietPrefs): RecipeItem[] {
+export function mealItems(m: Pick<Meal, 'recipeId' | 'variationId' | 'factor' | 'hidratoFactor' | 'aceiteG'>, prefs: DietPrefs): RecipeItem[] {
   const base = m.recipeId ? recipeById(m.recipeId) : undefined;
   const r = base && resolveRecipe(base, prefs);
   if (!r) return [];
   const v = r.variations?.find(x => x.id === m.variationId);
-  return [
+  const out = [
     ...r.items.map(i => ({ ...i, qty: i.principal ? i.qty * m.factor : i.hidrato ? i.qty * (m.hidratoFactor ?? 1) : i.qty })),
     ...(v?.extra ?? []),
   ];
+  if (m.aceiteG) {
+    const k = out.findIndex(i => i.ingredientId === 'aceite');
+    if (k >= 0) out[k] = { ...out[k], qty: out[k].qty + m.aceiteG };
+    else out.push({ ingredientId: 'aceite', qty: m.aceiteG });
+  }
+  return out;
 }
 
 const isFishRecipe = (r: Recipe) => r.items.some(i => ingredientById(i.ingredientId)!.tags.includes('pescado'));
@@ -306,15 +321,25 @@ export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPre
   // Huecos que se quedaron sin receta (exclusiones muy amplias) desaparecen, salvo «fuera».
   skeleton.forEach(d => { d.meals = d.meals.filter(m => m.recipeId || m.origen === 'fuera'); });
 
-  // 5. Hidratos de la comida para acercarse a las kcal (un solo factor para la semana).
+  // 5. Acercarse a las kcal: un solo factor de hidratos para la semana en comida, cena, batido y tentempiés
+  //    (el pre y la guardia no se tocan); si aun así falta, aceite de oliva en comida y cena.
   let menuDays: MenuDay[] = skeleton.map(d => ({ day: d.info.day, meals: d.meals.map(m => estimate(m, prefs)) }));
   if (i.targets.kcal) {
-    const avg = menuDays.reduce((s, d) => s + d.meals.reduce((a, m) => a + m.kcal, 0), 0) / Math.max(1, menuDays.length);
-    const hidratoKcal = menuDays.flatMap(d => d.meals.filter(m => m.slot === 'comida')).reduce((s, m) =>
-      s + mealItems(m, prefs).filter(x => x.hidrato).reduce((a, x) => a + per(x.ingredientId, x.qty).kcal, 0), 0) / Math.max(1, menuDays.length);
+    const target = i.targets.kcal;
+    const nDays = Math.max(1, menuDays.length);
+    const avgOf = (ds: MenuDay[]) => ds.reduce((s, d) => s + d.meals.reduce((a, m) => a + m.kcal, 0), 0) / nDays;
+    const scalable = (m: Meal) => !!m.recipeId && ENERGY_SLOTS.includes(m.slot);
+    const hidratoKcal = menuDays.flatMap(d => d.meals.filter(scalable)).reduce((s, m) =>
+      s + mealItems(m, prefs).filter(x => x.hidrato).reduce((a, x) => a + per(x.ingredientId, x.qty).kcal, 0), 0) / nDays;
     if (hidratoKcal > 0) {
-      const hf = Math.round(clamp(1 + (i.targets.kcal - avg) / hidratoKcal, 0.7, 1.5) * 20) / 20;
-      if (hf !== 1) menuDays = menuDays.map(d => ({ day: d.day, meals: d.meals.map(m => (m.slot === 'comida' && m.recipeId ? estimate({ ...m, hidratoFactor: hf }, prefs) : m)) }));
+      const hf = Math.round(clamp(1 + (target - avgOf(menuDays)) / hidratoKcal, 0.7, HIDRATO_MAX) * 20) / 20;
+      if (hf !== 1) menuDays = menuDays.map(d => ({ day: d.day, meals: d.meals.map(m => (scalable(m) ? estimate({ ...m, hidratoFactor: hf }, prefs) : m)) }));
+    }
+    const gap = target - avgOf(menuDays);
+    const mains = menuDays.flatMap(d => d.meals.filter(m => m.recipeId && (m.slot === 'comida' || m.slot === 'cena'))).length / nDays;
+    if (gap > 50 && mains > 0) {
+      const oil = Math.min(ACEITE_MAX, Math.round(((gap / mains) * 100) / 884 / 5) * 5);
+      if (oil > 0) menuDays = menuDays.map(d => ({ day: d.day, meals: d.meals.map(m => (m.recipeId && (m.slot === 'comida' || m.slot === 'cena') ? estimate({ ...m, aceiteG: oil }, prefs) : m)) }));
     }
   }
 

@@ -40,7 +40,7 @@ export interface HoyData {
   /** Mañana se come un tupper del congelador. */
   thawTonight?: boolean;
 }
-export interface HoyMeal { slot: Slot; nombre: string; origen: Origen; recipeId?: string; variationId?: string; factor: number; hidratoFactor?: number }
+export interface HoyMeal { slot: Slot; nombre: string; origen: Origen; recipeId?: string; variationId?: string; factor: number; hidratoFactor?: number; aceiteG?: number }
 export interface HoyCharts {
   steps: Point[]; sleep: Point[]; rhr: Point[]; hrv: Point[];
   weeklyWeight: { weekStart: string; kg: number | null }[];

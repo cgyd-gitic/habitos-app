@@ -4,7 +4,7 @@ import { DRINKS, drinkById, hydrationMl } from '@domain/drinks.ts';
 import { supplementsForDay, type Supplement } from '@domain/supplements.ts';
 import { weightTrend } from '@domain/weightTrend.ts';
 import { readiness } from '@domain/patterns.ts';
-import { bmrKcal, dailyEnergy } from '@domain/energy.ts';
+import { bmrKcal, dailyEnergy, recentFatPct } from '@domain/energy.ts';
 import { dailySeries, todayActivity, weeklyWeightMeans } from '@domain/healthSeries.ts';
 import { buildWeek, classifyDay, composeWeekActs, ownBlocksOf, shiftDay } from '@domain/week.ts';
 import { trainingMinutes, waterTargetMl } from '@domain/notifications.ts';
@@ -57,7 +57,7 @@ export function composeHoyData(r: HoyRaw): HoyData {
     readiness: readiness(r.healthDays, r.day),
     energy: r.profile ? (() => {
       const todayRow = r.healthDays.find(h => h.day === r.day);
-      const bmr = bmrKcal({ sex: r.profile.sex, weightKg: weight, heightCm: r.profile.heightCm, age: r.profile.birthYear ? Number(r.day.slice(0, 4)) - r.profile.birthYear : null });
+      const bmr = bmrKcal({ sex: r.profile.sex, weightKg: weight, heightCm: r.profile.heightCm, age: r.profile.birthYear ? Number(r.day.slice(0, 4)) - r.profile.birthYear : null, fatPct: recentFatPct(r.healthDays, r.day) });
       return dailyEnergy({ bmr, activeKcal: todayRow?.active_kcal, steps: todayRow?.steps, weightKg: weight });
     })() : undefined,
     charts: {
@@ -70,7 +70,7 @@ export function composeHoyData(r: HoyRaw): HoyData {
     },
     balance: weeklyBalance(acts, r.workouts.filter(w => w.start_at.slice(0, 10) >= ws), r.meTime.filter(m => m.day >= ws)),
     meals: r.menu ? (r.menu.days.find(d => d.day === r.day)?.meals ?? []).map(m => ({
-      slot: m.slot, nombre: mealName(m), origen: m.origen, recipeId: m.recipeId, variationId: m.variationId, factor: m.factor, hidratoFactor: m.hidratoFactor,
+      slot: m.slot, nombre: mealName(m), origen: m.origen, recipeId: m.recipeId, variationId: m.variationId, factor: m.factor, hidratoFactor: m.hidratoFactor, aceiteG: m.aceiteG,
     })) : null,
     dietPrefs: r.menu?.inputs?.prefs,
     thawTonight: thawTonight(r),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DIET, allowedRecipes, buildShopping, countPlants, kcalTarget, planMenu, proteinTarget, swapRecipe, type DayInfo, type DietPrefs, type MenuPlan } from './menuPlan';
+import { DEFAULT_DIET, allowedRecipes, buildShopping, countPlants, kcalTarget, mealItems, planMenu, proteinTarget, swapRecipe, type DayInfo, type DietPrefs, type MenuPlan } from './menuPlan';
 import { ingredientById, recipeById } from './recipes';
 
 const WS = '2027-01-04'; // lunes
@@ -14,12 +14,7 @@ const plan = (o: { days?: DayInfo[]; prefs?: Partial<DietPrefs>; history?: MenuP
   planMenu({ weekStart: WS, days: o.days ?? week(), prefs: { ...DEFAULT_DIET, ...o.prefs }, targets: o.targets ?? T, history: o.history ?? [], seed: o.seed ?? WS });
 
 const meal = (p: MenuPlan, day: string, slot: string) => p.days.find(d => d.day === day)!.meals.find(m => m.slot === slot);
-const allIngredients = (p: MenuPlan) => p.days.flatMap(d => d.meals).flatMap(m => {
-  if (!m.recipeId) return [];
-  const r = recipeById(m.recipeId)!;
-  const v = r.variations?.find(x => x.id === m.variationId);
-  return [...r.items, ...(v?.extra ?? [])].map(i => ingredientById(i.ingredientId)!);
-});
+const allIngredients = (p: MenuPlan) => p.days.flatMap(d => d.meals).flatMap(m => mealItems(m, p.inputs.prefs).map(i => ingredientById(i.ingredientId)!));
 const isFish = (id?: string) => !!id && recipeById(id)!.items.some(i => ingredientById(i.ingredientId)!.tags.includes('pescado'));
 const fishDinners = (p: MenuPlan) => p.days.filter(d => isFish(d.meals.find(m => m.slot === 'cena')?.recipeId)).length;
 
@@ -84,6 +79,15 @@ describe('planMenu', () => {
     expect(sat.variations!.map(v => v.id)).not.toContain('satay');
   });
 
+  it('excluir setas quita los champiñones de todo el menú y de la compra', () => {
+    for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) {
+      const p = plan({ prefs: { exclusiones: ['setas'] }, seed });
+      allIngredients(p).forEach(i => expect(i.id).not.toBe('champinones'));
+      p.compra.forEach(c => expect(c.ingredientId).not.toBe('champinones'));
+    }
+    expect(allowedRecipes({ ...DEFAULT_DIET, exclusiones: ['setas'] }).some(r => r.items.some(i => i.ingredientId === 'champinones'))).toBe(false);
+  });
+
   it('sin lactosa: la compra lleva las versiones sin lactosa', () => {
     const p = plan({ prefs: { sinLactosa: true } });
     p.compra.forEach(c => expect(ingredientById(c.ingredientId)!.tags, c.ingredientId).not.toContain('lactosa'));
@@ -146,13 +150,67 @@ describe('planMenu', () => {
     expect(p.days[0].meals.reduce((s, m) => s + m.proteinG, 0)).toBeGreaterThan(80);
   });
 
+  const dayKcal = (p: MenuPlan) => p.days.map(d => d.meals.reduce((s, m) => s + m.kcal, 0));
+  const avgKcal = (p: MenuPlan) => dayKcal(p).reduce((a, b) => a + b, 0) / p.days.length;
+
+  it('kcal: el menú se acerca al objetivo, también si es alto', () => {
+    for (const seed of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) {
+      for (const kcal of [2500, 2900, 3200]) {
+        const avg = avgKcal(plan({ seed, targets: { proteinG: 145, kcal } }));
+        expect(avg, `${seed} ${kcal}`).toBeGreaterThanOrEqual(kcal * 0.93);
+        expect(avg, `${seed} ${kcal}`).toBeLessThanOrEqual(kcal * 1.07);
+      }
+    }
+  });
+
+  it('kcal: con un objetivo bajo se recortan hidratos y no se añade aceite', () => {
+    const p = plan({ targets: { proteinG: 145, kcal: 1900 } });
+    p.days.forEach(d => d.meals.forEach(m => expect(m.aceiteG ?? 0).toBe(0)));
+    expect(p.days.flatMap(d => d.meals).some(m => (m.hidratoFactor ?? 1) < 1)).toBe(true);
+  });
+
+  it('kcal: cena, tentempiés y batido también ajustan su ración', () => {
+    const p = plan({ targets: { proteinG: 145, kcal: 3000 } });
+    const meals = p.days.flatMap(d => d.meals);
+    for (const slot of ['cena', 'batido', 'media_manana', 'merienda']) {
+      expect(meals.some(m => m.slot === slot && (m.hidratoFactor ?? 1) > 1), slot).toBe(true);
+    }
+    meals.filter(m => m.slot === 'pre' || m.slot === 'guardia').forEach(m => expect(m.hidratoFactor ?? 1).toBe(1));
+    meals.forEach(m => expect(m.hidratoFactor ?? 1).toBeLessThanOrEqual(1.6));
+  });
+
+  it('kcal: el aceite extra va solo en comida y cena, como mucho 20 g', () => {
+    const p = plan({ targets: { proteinG: 145, kcal: 3400 } });
+    const meals = p.days.flatMap(d => d.meals);
+    expect(meals.some(m => (m.aceiteG ?? 0) > 0)).toBe(true);
+    meals.forEach(m => {
+      expect(m.aceiteG ?? 0).toBeLessThanOrEqual(20);
+      if (m.aceiteG) expect(['comida', 'cena']).toContain(m.slot);
+    });
+  });
+
+  it('el aceite extra se suma al aceite de la receta', () => {
+    const items = mealItems({ recipeId: 'pollo_arroz', variationId: 'pimenton_limon', factor: 1, aceiteG: 10 }, DEFAULT_DIET);
+    expect(items.filter(i => i.ingredientId === 'aceite')).toEqual([expect.objectContaining({ qty: 15 })]);
+  });
+
+  it('el batido lleva crema de cacahuete, y sin frutos secos sigue existiendo sin ella', () => {
+    const ids = (prefs: DietPrefs) => mealItems({ recipeId: 'batido', factor: 1 }, prefs).map(i => i.ingredientId);
+    expect(ids(DEFAULT_DIET)).toContain('crema_cacahuete');
+    const sin = { ...DEFAULT_DIET, exclusiones: ['frutos_secos' as const] };
+    expect(ids(sin)).not.toContain('crema_cacahuete');
+    expect(ids(sin)).toContain('proteina_wpi');
+    expect(plan({ prefs: { exclusiones: ['frutos_secos'] } }).days.every(d => d.meals.some(m => m.slot === 'batido'))).toBe(true);
+  });
+
   it('cuenta plantas distintas', () => {
     const d = [{ day: WS, meals: [
       { slot: 'cena' as const, recipeId: 'tortilla_espinacas', factor: 1, origen: 'fresco' as const, proteinG: 0, kcal: 0 },
       { slot: 'merienda' as const, recipeId: 'barrita_platano', factor: 1, origen: 'sin_cocinar' as const, proteinG: 0, kcal: 0 },
     ] }];
-    // espinacas, pan integral, aceite + barrita de avena, plátano
-    expect(countPlants(d, DEFAULT_DIET)).toBe(5);
+    // espinacas, pan integral, aceite + barrita de avena, plátano, frutos secos
+    expect(countPlants(d, DEFAULT_DIET)).toBe(6);
+    expect(countPlants(d, { ...DEFAULT_DIET, exclusiones: ['frutos_secos'] })).toBe(5);
     expect(plan().plantas).toBeGreaterThan(10);
   });
 

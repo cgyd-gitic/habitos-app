@@ -93,6 +93,13 @@ test('Hoy calcula el gasto aproximado con el perfil y la energía activa de Salu
   expect(d.energy).toEqual({ bmr: 1743, active: 600, source: 'salud', total: 2517 });
 });
 
+test('con la grasa de la báscula, el basal sale de la masa magra', () => {
+  const d = composeHoyData({ ...base, profile: { sex: 'm', heightCm: 178, birthYear: 1991 },
+    healthDays: [{ day: '2026-12-08', active_kcal: 600 }, { day: '2026-12-07', weight_kg: 80, fat_pct: 15 },
+      { day: '2026-12-05', fat_pct: 14 }, { day: '2026-12-03', fat_pct: 16 }] as never });
+  expect(d.energy).toMatchObject({ bmr: 1839, active: 600 });
+});
+
 describe('comidas del menú', () => {
   const DAYS = Array.from({ length: 7 }, (_, i) => shiftDay('2026-12-07', i));
   const menu = (ws: string, frozenDays: string[]) => ({
@@ -108,9 +115,14 @@ describe('comidas del menú', () => {
   test('lista las comidas de hoy con su nombre y origen', () => {
     const d = composeHoyData({ ...base, menu: menu('2026-12-07', []) });
     expect(d.meals).toEqual([
-      { slot: 'comida', nombre: 'Pasta con boloñesa de pavo', origen: 'nevera', recipeId: 'bolonesa_pavo', variationId: undefined, factor: 1, hidratoFactor: undefined },
-      { slot: 'cena', nombre: 'Salmón en papillote con judías verdes', origen: 'fresco', recipeId: 'salmon_papillote', variationId: undefined, factor: 1, hidratoFactor: undefined },
+      { slot: 'comida', nombre: 'Pasta con boloñesa de pavo', origen: 'nevera', recipeId: 'bolonesa_pavo', variationId: undefined, factor: 1, hidratoFactor: undefined, aceiteG: undefined },
+      { slot: 'cena', nombre: 'Salmón en papillote con judías verdes', origen: 'fresco', recipeId: 'salmon_papillote', variationId: undefined, factor: 1, hidratoFactor: undefined, aceiteG: undefined },
     ]);
+  });
+  test('las raciones ajustadas (hidratos y aceite) llegan a la receta de Hoy', () => {
+    const m = menu('2026-12-07', []);
+    m.days[1].meals[1] = { ...m.days[1].meals[1], hidratoFactor: 1.3, aceiteG: 10 };
+    expect(composeHoyData({ ...base, menu: m }).meals![1]).toMatchObject({ hidratoFactor: 1.3, aceiteG: 10 });
   });
   test('sin menú no hay comidas', () => {
     expect(composeHoyData(base).meals).toBeNull();

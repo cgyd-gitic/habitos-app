@@ -7,7 +7,7 @@ import type { NotifKind } from '../_shared/domain/notifications.ts';
 import { MENU_KINDS, dayInfos, deleteWindow, menuDeleteWindow, menuNotifications, planWeek } from '../_shared/domain/planWeek.ts';
 import { DEFAULT_DIET, kcalTarget, planMenu, proteinTarget, type DietPrefs, type MenuPlan } from '../_shared/domain/menuPlan.ts';
 import { recipeById } from '../_shared/domain/recipes.ts';
-import { bmrKcal, dailyEnergy } from '../_shared/domain/energy.ts';
+import { bmrKcal, dailyEnergy, recentFatPct } from '../_shared/domain/energy.ts';
 import { weightTrend } from '../_shared/domain/weightTrend.ts';
 import { formatInTimeZone } from 'date-fns-tz';
 import type { Supplement } from '../_shared/domain/supplements.ts';
@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
     q(db.from('supplement').select('*').eq('user_id', userId).eq('active', true)),
     q(db.from('body_measure').select('day').eq('user_id', userId).order('day', { ascending: false }).limit(1)),
     q(db.from('meal_plan').select('week_start, plan').eq('user_id', userId).in('week_start', [weekStart, shiftDay(weekStart, -7), shiftDay(weekStart, -14)])),
-    q(db.from('health_daily').select('day, weight_kg, active_kcal, steps').eq('user_id', userId).gte('day', shiftDay(today, -14)).lte('day', today)),
+    q(db.from('health_daily').select('day, weight_kg, fat_pct, active_kcal, steps').eq('user_id', userId).gte('day', shiftDay(today, -14)).lte('day', today)),
   ]);
 
   const template = Object.fromEntries(tplRows.map(r => [Number(r.weekday), (r.activities as Activity[]) ?? []]));
@@ -86,7 +86,8 @@ Deno.serve(async (req) => {
   const trendKg = weightTrend(health14 as { day: string; weight_kg?: number | null }[], today)?.avgKg;
   const menuWeight = trendKg ?? weight;
   const age = s.birth_year ? Number(today.slice(0, 4)) - Number(s.birth_year) : null;
-  const bmr = bmrKcal({ sex: (s.sex as 'm' | 'f' | null) ?? null, weightKg: menuWeight, heightCm: s.height_cm ? Number(s.height_cm) : null, age });
+  const bmr = bmrKcal({ sex: (s.sex as 'm' | 'f' | null) ?? null, weightKg: menuWeight, heightCm: s.height_cm ? Number(s.height_cm) : null, age,
+    fatPct: recentFatPct(health14 as { day: string; fat_pct?: number | null }[], today) });
   const actives = health14.map(h => Number(h.active_kcal)).filter(v => v > 0);
   const stepsAvg = health14.map(h => Number(h.steps)).filter(v => v > 0);
   const activeAvg = actives.length ? actives.reduce((a, b) => a + b, 0) / actives.length

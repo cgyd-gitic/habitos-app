@@ -2,7 +2,7 @@
 // Valores nutricionales aproximados (BEDCA/USDA) por 100 g o por unidad. La verdura entra siempre congelada.
 
 export type Section = 'proteina' | 'hidratos' | 'verdura_congelada' | 'fruta' | 'lacteos' | 'despensa';
-export type Tag = 'pescado' | 'lactosa' | 'atun' | 'cerdo' | 'frutos_secos' | 'huevo' | 'gluten' | 'legumbre' | 'fermentado' | 'planta';
+export type Tag = 'pescado' | 'lactosa' | 'atun' | 'cerdo' | 'frutos_secos' | 'huevo' | 'gluten' | 'legumbre' | 'fermentado' | 'setas' | 'planta';
 
 export interface Ingredient {
   id: string; nombre: string; section: Section; unit: 'g' | 'ud';
@@ -12,7 +12,8 @@ export interface Ingredient {
   /** Envase típico para redondear la compra: tamaño en la unidad del ingrediente y nombre en singular. */
   envase?: { size: number; label: string };
 }
-export interface RecipeItem { ingredientId: string; qty: number; principal?: true; hidrato?: true }
+/** principal: se escala para la proteína. hidrato: se escala para acercarse a las kcal. opcional: si está excluido se quita y la receta sigue. */
+export interface RecipeItem { ingredientId: string; qty: number; principal?: true; hidrato?: true; opcional?: true }
 export type RecipeKind = 'base' | 'cena' | 'comida_finde' | 'snack' | 'batido' | 'pre';
 export interface Variation { id: string; nombre: string; extra: RecipeItem[]; paso: string }
 export interface Recipe {
@@ -82,7 +83,7 @@ export const INGREDIENTS: Ingredient[] = [
   V('zanahoria', 'Zanahoria en dados congelada', 41, 0.9),
   V('guisantes', 'Guisantes congelados', 80, 5.4, ['legumbre']),
   V('calabacin', 'Calabacín en dados congelado', 17, 1.2),
-  V('champinones', 'Champiñones laminados congelados', 22, 3.1),
+  V('champinones', 'Champiñones laminados congelados', 22, 3.1, ['setas']),
   V('calabaza', 'Calabaza en dados congelada', 26, 1),
   V('esparragos', 'Espárragos trigueros congelados', 20, 2.2),
   V('maiz', 'Maíz congelado', 86, 3.2),
@@ -132,8 +133,8 @@ export const INGREDIENTS: Ingredient[] = [
 const byIngredient = new Map(INGREDIENTS.map(i => [i.id, i]));
 export const ingredientById = (id: string): Ingredient | undefined => byIngredient.get(id);
 
-const it = (ingredientId: string, qty: number, flag?: 'principal' | 'hidrato'): RecipeItem =>
-  flag === 'principal' ? { ingredientId, qty, principal: true } : flag === 'hidrato' ? { ingredientId, qty, hidrato: true } : { ingredientId, qty };
+const it = (ingredientId: string, qty: number, flag?: 'principal' | 'hidrato' | 'opcional'): RecipeItem =>
+  flag ? { ingredientId, qty, [flag]: true } : { ingredientId, qty };
 const vr = (id: string, nombre: string, extra: RecipeItem[], paso: string): Variation => ({ id, nombre, extra, paso });
 
 const BASES: Recipe[] = [
@@ -360,23 +361,23 @@ const simple = (id: string, nombre: string, kind: 'snack' | 'batido' | 'pre', it
   ({ id, nombre, kind, aparato: 'ninguno', minContigo: 3, minSolo: 0, items, pasos, congelable: false, noCongelableMotivo: 'Sin cocinar.', aptoTupper: false, ...(guardia ? { guardia: true } : {}) });
 
 const SNACKS: Recipe[] = [
-  simple('yogur_frutos_rojos', 'Yogur con frutos rojos y avena', 'snack', [it('yogur', 125), it('frutos_rojos', 80), it('avena', 20)], ['Pon el yogur en un bol.', 'Añade los frutos rojos congelados (se descongelan en 10 min).', 'Termina con la avena.']),
-  simple('queso_batido_platano', 'Queso batido con plátano', 'snack', [it('queso_batido', 200), it('platano', 1)], ['Pon el queso batido en un bol.', 'Corta el plátano en rodajas.', 'Mezcla y listo.']),
-  simple('tortitas_cacahuete', 'Tortitas de arroz con crema de cacahuete', 'snack', [it('tortitas_arroz', 20), it('crema_cacahuete', 15)], ['Saca dos tortitas.', 'Úntalas con la crema de cacahuete.', 'Listo; no necesita nevera.'], true),
-  simple('frutos_secos_manzana', 'Frutos secos y manzana', 'snack', [it('frutos_secos_mix', 25), it('manzana', 1)], ['Pesa un puñado de frutos secos.', 'Lleva la manzana entera.', 'Listo; no necesita nevera.'], true),
-  simple('tostada_pavo', 'Tostada con pavo y aceite', 'snack', [it('pan_integral', 50), it('jamon_pavo', 50), it('aceite', 3)], ['Tuesta el pan.', 'Riega con el aceite.', 'Pon el pavo encima.']),
-  simple('hummus_tortitas', 'Hummus con tortitas de arroz', 'snack', [it('hummus', 60), it('tortitas_arroz', 20)], ['Saca dos tortitas.', 'Unta el hummus.', 'Listo.']),
-  simple('kefir_avena', 'Kéfir con avena y canela', 'snack', [it('kefir', 200), it('avena', 20), it('canela', 0.5)], ['Sirve el kéfir en un vaso o bol.', 'Añade la avena.', 'Canela por encima.']),
-  simple('barrita_platano', 'Barrita de avena y plátano', 'snack', [it('barrita_avena', 1), it('platano', 1)], ['Coge una barrita.', 'Coge un plátano.', 'Listo; no necesita nevera.'], true),
-  simple('huevos_naranja', 'Huevos cocidos y naranja', 'snack', [it('huevo', 2), it('naranja', 1)], ['Cuece los huevos 10 min (o usa los que tengas cocidos).', 'Pélalos.', 'Acompaña con la naranja.']),
-  simple('chocolate_nueces', 'Chocolate negro y nueces', 'snack', [it('chocolate_negro', 15), it('nueces', 15), it('pera', 1)], ['Dos onzas de chocolate.', 'Un puñado pequeño de nueces.', 'Lleva la pera entera; no necesita nevera.'], true),
-  simple('edamame_sal', 'Edamame con sal', 'snack', [it('edamame', 100), it('chucrut', 30)], ['Edamame congelado 4 min al microondas.', 'Sal por encima.', 'Acompaña con un poco de chucrut.']),
-  simple('kiwi_queso', 'Queso batido con kiwi y chía', 'snack', [it('queso_batido', 150), it('kiwi', 2), it('semillas_chia', 5)], ['Pon el queso batido en un bol.', 'Añade el kiwi en trozos.', 'Chía por encima.']),
+  simple('yogur_frutos_rojos', 'Yogur con frutos rojos y avena', 'snack', [it('yogur', 125), it('frutos_rojos', 80), it('avena', 40, 'hidrato')], ['Pon el yogur en un bol.', 'Añade los frutos rojos congelados (se descongelan en 10 min).', 'Termina con la avena.']),
+  simple('queso_batido_platano', 'Queso batido con plátano y avena', 'snack', [it('queso_batido', 200), it('platano', 1), it('avena', 30, 'hidrato')], ['Pon el queso batido en un bol.', 'Corta el plátano en rodajas.', 'Añade la avena, mezcla y listo.']),
+  simple('tortitas_cacahuete', 'Tortitas de arroz con crema de cacahuete', 'snack', [it('tortitas_arroz', 30, 'hidrato'), it('crema_cacahuete', 20)], ['Saca tres tortitas.', 'Úntalas con la crema de cacahuete.', 'Listo; no necesita nevera.'], true),
+  simple('frutos_secos_manzana', 'Frutos secos y manzana', 'snack', [it('frutos_secos_mix', 35, 'hidrato'), it('manzana', 1)], ['Pesa un puñado de frutos secos.', 'Lleva la manzana entera.', 'Listo; no necesita nevera.'], true),
+  simple('tostada_pavo', 'Tostada con pavo y aceite', 'snack', [it('pan_integral', 70, 'hidrato'), it('jamon_pavo', 50), it('aceite', 5)], ['Tuesta el pan.', 'Riega con el aceite.', 'Pon el pavo encima.']),
+  simple('hummus_tortitas', 'Hummus con tortitas de arroz', 'snack', [it('hummus', 70), it('tortitas_arroz', 30, 'hidrato')], ['Saca tres tortitas.', 'Unta el hummus.', 'Listo.']),
+  simple('kefir_avena', 'Kéfir con avena y canela', 'snack', [it('kefir', 200), it('avena', 40, 'hidrato'), it('canela', 0.5)], ['Sirve el kéfir en un vaso o bol.', 'Añade la avena.', 'Canela por encima.']),
+  simple('barrita_platano', 'Barrita de avena, plátano y frutos secos', 'snack', [it('barrita_avena', 1), it('platano', 1), { ingredientId: 'frutos_secos_mix', qty: 20, hidrato: true, opcional: true }], ['Coge una barrita.', 'Coge un plátano (y un puñado de frutos secos si los lleva).', 'Listo; no necesita nevera.'], true),
+  simple('huevos_naranja', 'Huevos cocidos, pan y naranja', 'snack', [it('huevo', 2), it('naranja', 1), it('pan_integral', 50, 'hidrato')], ['Cuece los huevos 10 min (o usa los que tengas cocidos).', 'Pélalos.', 'Acompaña con el pan y la naranja.']),
+  simple('chocolate_nueces', 'Chocolate negro y nueces', 'snack', [it('chocolate_negro', 20), it('nueces', 25, 'hidrato'), it('pera', 1)], ['Dos onzas de chocolate.', 'Un puñado pequeño de nueces.', 'Lleva la pera entera; no necesita nevera.'], true),
+  simple('edamame_sal', 'Edamame con sal y tortitas', 'snack', [it('edamame', 100), it('chucrut', 30), it('tortitas_arroz', 30, 'hidrato')], ['Edamame congelado 4 min al microondas.', 'Sal por encima.', 'Acompaña con un poco de chucrut y las tortitas.']),
+  simple('kiwi_queso', 'Queso batido con kiwi, avena y chía', 'snack', [it('queso_batido', 150), it('kiwi', 2), it('avena', 30, 'hidrato'), it('semillas_chia', 5)], ['Pon el queso batido en un bol.', 'Añade el kiwi en trozos y la avena.', 'Chía por encima.']),
 ];
 
 const BATIDO: Recipe = simple('batido', 'Batido de proteína con avena y plátano', 'batido',
-  [it('proteina_wpi', 30), it('leche', 250), it('avena', 40), it('platano', 1)],
-  ['Pon en la batidora la leche, la proteína, la avena y el plátano.', 'Bate 30 segundos.', 'Bébelo en la media hora siguiente al entreno.']);
+  [it('proteina_wpi', 30), it('leche', 250), it('avena', 40, 'hidrato'), it('platano', 1), it('crema_cacahuete', 15, 'opcional')],
+  ['Pon en la batidora la leche, la proteína, la avena, el plátano y la crema de cacahuete si la lleva.', 'Bate 30 segundos.', 'Bébelo en la media hora siguiente al entreno.']);
 
 const PRES: Recipe[] = [
   simple('pre_platano', 'Plátano y tortita de arroz', 'pre', [it('platano', 1), it('tortitas_arroz', 10)], ['Coge un plátano.', 'Y una tortita de arroz.', 'Tómalo 20–30 min antes de entrenar.']),
@@ -399,4 +400,5 @@ export const DIET_TAGS: { tag: Tag; label: string }[] = [
   { tag: 'legumbre', label: 'Legumbres' },
   { tag: 'lactosa', label: 'Lactosa' },
   { tag: 'fermentado', label: 'Fermentados' },
+  { tag: 'setas', label: 'Setas y champiñones' },
 ];
