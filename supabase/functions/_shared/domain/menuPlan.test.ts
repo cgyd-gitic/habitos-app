@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_DIET, allowedRecipes, buildShopping, countPlants, kcalTarget, planMenu, proteinTarget, type DayInfo, type DietPrefs, type MenuPlan } from './menuPlan';
+import { DEFAULT_DIET, allowedRecipes, buildShopping, countPlants, kcalTarget, planMenu, proteinTarget, swapRecipe, type DayInfo, type DietPrefs, type MenuPlan } from './menuPlan';
 import { ingredientById, recipeById } from './recipes';
 
 const WS = '2027-01-04'; // lunes
@@ -179,5 +179,63 @@ describe('planMenu', () => {
     expect(p.batch.pasos.length).toBeGreaterThan(3);
     expect(p.batch.minContigo).toBeGreaterThan(0);
     expect(p.batch.items.reduce((s, b) => s + b.tuppers, 0)).toBe(5);
+  });
+});
+
+describe('swapRecipe', () => {
+  it('cambiar una base mantiene días y tuppers y actualiza la compra', () => {
+    const p = plan();
+    const old = p.batch.items[0].recipeId;
+    const oldDays = p.batch.items.filter(b => b.recipeId === old).flatMap(b => b.days).sort();
+    const q = swapRecipe(p, { kind: 'base', recipeId: old }, 'otra');
+    const fresh = q.batch.items.filter(b => !p.batch.items.some(x => x.recipeId === b.recipeId));
+    const neu = fresh[0].recipeId;
+    expect(neu).not.toBe(old);
+    expect(q.batch.items.some(b => b.recipeId === old)).toBe(false);
+    expect(q.batch.items.filter(b => b.recipeId === neu).flatMap(b => b.days).sort()).toEqual(oldDays);
+    expect(q.batch.items.reduce((s, b) => s + b.tuppers, 0)).toBe(p.batch.items.reduce((s, b) => s + b.tuppers, 0));
+    const stillUsed = new Set(allIngredients(q).map(i => i.id));
+    const onlyOld = recipeById(old)!.items.map(i => i.ingredientId).filter(id => !stillUsed.has(id));
+    expect(onlyOld.length + 1).toBeGreaterThan(0);
+    onlyOld.forEach(id => expect(q.compra.some(c => c.ingredientId === id), id).toBe(false));
+    expect(p.inputs.prevBases).not.toContain(neu);
+  });
+
+  it('una base que sustituye tuppers de congelador es congelable', () => {
+    for (const seed of ['a', 'b', 'c', 'd', 'e']) {
+      const p = plan({ seed });
+      const frozenBase = meal(p, '2027-01-08', 'comida')!.recipeId!;
+      const q = swapRecipe(p, { kind: 'base', recipeId: frozenBase }, seed);
+      expect(recipeById(meal(q, '2027-01-08', 'comida')!.recipeId!)!.congelable).toBe(true);
+    }
+  });
+
+  it('cambiar la cena de pescado mantiene pescado; cambiar otra no lo añade', () => {
+    const p = plan({ prefs: { pescadoCadaSemanas: 1 } });
+    const fishDay = p.days.find(d => isFish(d.meals.find(m => m.slot === 'cena')?.recipeId))!.day;
+    const q = swapRecipe(p, { kind: 'cena', day: fishDay }, 'x');
+    expect(isFish(meal(q, fishDay, 'cena')!.recipeId)).toBe(true);
+    expect(meal(q, fishDay, 'cena')!.recipeId).not.toBe(meal(p, fishDay, 'cena')!.recipeId);
+    const other = p.days.find(d => d.day !== fishDay && d.meals.find(m => m.slot === 'cena')?.origen === 'fresco')!.day;
+    const r2 = swapRecipe(p, { kind: 'cena', day: other }, 'x');
+    expect(isFish(meal(r2, other, 'cena')!.recipeId)).toBe(false);
+    expect(meal(r2, other, 'cena')!.recipeId).not.toBe(meal(p, other, 'cena')!.recipeId);
+    expect(fishDinners(r2)).toBe(1);
+  });
+
+  it('respeta las exclusiones guardadas en el plan', () => {
+    const p = plan({ prefs: { exclusiones: ['huevo'] } });
+    for (const d of p.days.filter(x => x.meals.find(m => m.slot === 'cena')?.origen === 'fresco')) {
+      const q = swapRecipe(p, { kind: 'cena', day: d.day }, d.day);
+      allIngredients(q).forEach(i => expect(i.tags, i.id).not.toContain('huevo'));
+    }
+  });
+
+  it('sin candidatas devuelve el plan igual', () => {
+    const p = plan({ prefs: { pescadoCadaSemanas: 1, exclusiones: [] } });
+    const fishDay = p.days.find(d => isFish(d.meals.find(m => m.slot === 'cena')?.recipeId))!.day;
+    // Si se excluye el pescado después de generar, no hay otra cena de pescado posible.
+    const blocked: MenuPlan = { ...p, inputs: { ...p.inputs, prefs: { ...p.inputs.prefs, exclusiones: ['pescado'] } } };
+    expect(swapRecipe(blocked, { kind: 'cena', day: fishDay }, 'x')).toBe(blocked);
   });
 });

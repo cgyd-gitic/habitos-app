@@ -334,3 +334,58 @@ export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPre
   };
   return plan;
 }
+
+// ── Cambiar una base o una cena ──────────────────────────────────────────────
+
+/** Recalcula batch, compra y plantas a partir de las comidas. */
+function rebuild(p: MenuPlan, days: MenuDay[]): MenuPlan {
+  const prefs = p.inputs.prefs;
+  const map = new Map<string, BatchItem>();
+  days.forEach(d => d.meals.filter(m => TUPPER.includes(m.origen) && m.recipeId).forEach(m => {
+    const key = `${m.recipeId}/${m.variationId}`;
+    const it = map.get(key) ?? { recipeId: m.recipeId!, variationId: m.variationId ?? '', tuppers: 0, days: [] };
+    it.tuppers++; if (!it.days.includes(d.day)) it.days.push(d.day);
+    map.set(key, it);
+  }));
+  return { ...p, days, batch: describeBatch(days, [...map.values()], prefs), compra: buildShopping(days, prefs), plantas: countPlants(days, prefs) };
+}
+
+export function swapRecipe(plan: MenuPlan, target: { kind: 'base'; recipeId: string } | { kind: 'cena'; day: string }, seed: string): MenuPlan {
+  const r = rng(seed);
+  const prefs = plan.inputs.prefs;
+  const allowed = allowedRecipes(prefs);
+  const inWeek = new Set(plan.days.flatMap(d => d.meals.map(m => m.recipeId)).filter(Boolean) as string[]);
+
+  if (target.kind === 'cena') {
+    const day = plan.days.find(d => d.day === target.day);
+    const cur = day?.meals.find(m => m.slot === 'cena' && m.origen === 'fresco');
+    if (!day || !cur?.recipeId) return plan;
+    const wasFish = isFishRecipe(recipeById(cur.recipeId)!);
+    const cands = shuffle(allowed.filter(c => c.kind === 'cena' && isFishRecipe(c) === wasFish && !inWeek.has(c.id)), r);
+    if (!cands.length) return plan;
+    const c = cands[0];
+    const meal = estimate({ ...cur, recipeId: c.id, variationId: undefined, factor: proteinFactor(c, undefined, plan.inputs.targets.proteinG * CENA_SHARE) }, prefs);
+    const days = plan.days.map(d => (d.day !== target.day ? d : { ...d, meals: d.meals.map(m => (m === cur ? meal : m)) }));
+    return rebuild(plan, days);
+  }
+
+  const slots = plan.days.flatMap(d => d.meals.filter(m => m.recipeId === target.recipeId && TUPPER.includes(m.origen)).map(m => ({ day: d.day, m })));
+  if (!slots.length) return plan;
+  const needFrozen = slots.some(s => s.m.origen === 'congelador');
+  const cands = shuffle(allowed.filter(b => b.kind === 'base' && !inWeek.has(b.id) && !plan.inputs.prevBases.includes(b.id) && (!needFrozen || b.congelable)), r);
+  if (!cands.length) return plan;
+  const b = cands[0];
+  const vs = b.variations ?? [];
+  const factor = proteinFactor(b, undefined, plan.inputs.targets.proteinG * COMIDA_SHARE);
+  const replaced = new Map<Meal, Meal>();
+  let k = Math.floor(r() * Math.max(1, vs.length));
+  let prevDay = '', prevVar = '';
+  slots.sort((a, c) => a.day.localeCompare(c.day)).forEach(s => {
+    if (vs.length > 1 && prevDay && vs[k % vs.length].id === prevVar && s.day !== prevDay) k++;
+    const v = vs[k % vs.length];
+    replaced.set(s.m, estimate({ ...s.m, recipeId: b.id, variationId: v?.id, factor }, prefs));
+    prevDay = s.day; prevVar = v?.id ?? ''; k++;
+  });
+  const days = plan.days.map(d => ({ ...d, meals: d.meals.map(m => replaced.get(m) ?? m) }));
+  return rebuild(plan, days);
+}
