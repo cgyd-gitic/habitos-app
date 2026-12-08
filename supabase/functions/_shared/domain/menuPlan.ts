@@ -1,0 +1,336 @@
+// Menú semanal: una sesión de batch el domingo anterior (comidas de tupper), cenas frescas y tentempiés.
+// Determinista: la misma entrada y semilla dan el mismo menú.
+import { ingredientById, recipeById, RECIPES, type Recipe, type RecipeItem, type Section, type Tag } from './recipes.ts';
+import { weekdayOf, type DayType } from './week.ts';
+
+export type DayKind = DayType;
+export interface DayInfo { day: string; kind: DayKind; earlyBox: boolean }
+export interface DietPrefs { exclusiones: Tag[]; sinLactosa: boolean; pescadoCadaSemanas: 0 | 1 | 2 | 3; neveraTuppers: number; congeladorTuppers: number }
+export const DEFAULT_DIET: DietPrefs = { exclusiones: [], sinLactosa: false, pescadoCadaSemanas: 2, neveraTuppers: 4, congeladorTuppers: 6 };
+export type Slot = 'pre' | 'batido' | 'media_manana' | 'comida' | 'merienda' | 'cena' | 'guardia';
+export type Origen = 'nevera' | 'congelador' | 'fresco' | 'sin_cocinar' | 'fuera';
+export interface Meal { slot: Slot; recipeId?: string; variationId?: string; factor: number; hidratoFactor?: number; origen: Origen; proteinG: number; kcal: number }
+export interface MenuDay { day: string; meals: Meal[] }
+export interface BatchItem { recipeId: string; variationId: string; tuppers: number; days: string[] }
+export interface ShoppingItem { ingredientId: string; nombre: string; section: Section; qty: number; unit: 'g' | 'ud'; label: string }
+export interface MenuInputs { prefs: DietPrefs; targets: { proteinG: number; kcal: number | null }; prevBases: string[]; lastFishWeek: string | null }
+export interface MenuPlan {
+  version: 1; weekStart: string; inputs: MenuInputs; days: MenuDay[];
+  batch: { items: BatchItem[]; pasos: string[]; minContigo: number; minSolo: number; destino: string };
+  compra: ShoppingItem[]; plantas: number; avisos: string[];
+}
+
+export const SLOT_ORDER: Slot[] = ['pre', 'batido', 'media_manana', 'comida', 'merienda', 'cena', 'guardia'];
+const SECTION_ORDER: Section[] = ['proteina', 'hidratos', 'verdura_congelada', 'fruta', 'lacteos', 'despensa'];
+const DAY_LETTER = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const COMIDA_SHARE = 0.4, CENA_SHARE = 0.35;
+const TUPPER: Origen[] = ['nevera', 'congelador'];
+
+// ── Utilidades ────────────────────────────────────────────────────────────────
+
+function rng(seed: string): () => number {
+  let h = 1779033703 ^ seed.length;
+  for (let i = 0; i < seed.length; i++) { h = Math.imul(h ^ seed.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  let a = h >>> 0;
+  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function shuffle<T>(xs: T[], r: () => number): T[] {
+  const a = [...xs];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
+const per = (ingredientId: string, qty: number) => {
+  const ing = ingredientById(ingredientId)!;
+  const k = ing.unit === 'g' ? qty / 100 : qty;
+  return { kcal: ing.kcal * k, protein: ing.proteinG * k };
+};
+
+// ── Recetas permitidas ───────────────────────────────────────────────────────
+
+const swapLactose = (items: RecipeItem[], on: boolean): RecipeItem[] | null => {
+  if (!on) return items;
+  const out: RecipeItem[] = [];
+  for (const i of items) {
+    const ing = ingredientById(i.ingredientId)!;
+    if (!ing.tags.includes('lactosa')) { out.push(i); continue; }
+    if (!ing.sinLactosaAlt) return null;
+    out.push({ ...i, ingredientId: ing.sinLactosaAlt });
+  }
+  return out;
+};
+const hasExcluded = (items: RecipeItem[], excl: Tag[]) => items.some(i => ingredientById(i.ingredientId)!.tags.some(t => excl.includes(t)));
+
+/** Una receta con la sustitución sin lactosa aplicada y sin las variaciones que llevan algo excluido; null si no se puede comer. */
+export function resolveRecipe(r: Recipe, prefs: DietPrefs): Recipe | null {
+  const items = swapLactose(r.items, prefs.sinLactosa);
+  if (!items || hasExcluded(items, prefs.exclusiones)) return null;
+  const variations = r.variations?.flatMap(v => {
+    const extra = swapLactose(v.extra, prefs.sinLactosa);
+    return extra && !hasExcluded(extra, prefs.exclusiones) ? [{ ...v, extra }] : [];
+  });
+  if (r.variations && !variations!.length) return null;
+  return { ...r, items, ...(variations ? { variations } : {}) };
+}
+
+export function allowedRecipes(prefs: DietPrefs): Recipe[] {
+  return RECIPES.flatMap(r => { const x = resolveRecipe(r, prefs); return x ? [x] : []; });
+}
+
+/** Ingredientes de una comida ya escalados (para la receta, la compra y las estimaciones). */
+export function mealItems(m: Pick<Meal, 'recipeId' | 'variationId' | 'factor' | 'hidratoFactor'>, prefs: DietPrefs): RecipeItem[] {
+  const base = m.recipeId ? recipeById(m.recipeId) : undefined;
+  const r = base && resolveRecipe(base, prefs);
+  if (!r) return [];
+  const v = r.variations?.find(x => x.id === m.variationId);
+  return [
+    ...r.items.map(i => ({ ...i, qty: i.principal ? i.qty * m.factor : i.hidrato ? i.qty * (m.hidratoFactor ?? 1) : i.qty })),
+    ...(v?.extra ?? []),
+  ];
+}
+
+const isFishRecipe = (r: Recipe) => r.items.some(i => ingredientById(i.ingredientId)!.tags.includes('pescado'));
+const planHasFish = (p: MenuPlan) => p.days.some(d => d.meals.some(m => m.recipeId && isFishRecipe(recipeById(m.recipeId)!)));
+
+// ── Objetivos ────────────────────────────────────────────────────────────────
+
+export const proteinTarget = (weightKg: number) => Math.round((1.8 * weightKg) / 5) * 5;
+export function kcalTarget(bmr: number | null, activeAvg: number | null): number | null {
+  if (!bmr) return null;
+  return Math.round(((bmr * 1.1 + (activeAvg ?? 0)) * 1.1) / 50) * 50;
+}
+
+/** Factor del ingrediente principal para acercar la proteína de una ración al objetivo, redondeado a 10 g o media unidad. */
+function proteinFactor(r: Recipe, variationId: string | undefined, targetG: number): number {
+  const main = r.items.find(i => i.principal);
+  if (!main) return 1;
+  const total = mealItems({ recipeId: r.id, variationId, factor: 1 }, DEFAULT_DIET).reduce((s, i) => s + per(i.ingredientId, i.qty).protein, 0);
+  const mainP = per(main.ingredientId, main.qty).protein;
+  if (mainP <= 0) return 1;
+  const raw = clamp(1 + (targetG - total) / mainP, 0.7, 1.6);
+  const unit = ingredientById(main.ingredientId)!.unit;
+  const step = unit === 'g' ? 10 : 0.5;
+  const qty = Math.max(step, Math.round((main.qty * raw) / step) * step);
+  return clamp(qty / main.qty, 0.7, 1.6);
+}
+
+function estimate(m: Meal, prefs: DietPrefs): Meal {
+  const items = mealItems(m, prefs);
+  const t = items.reduce((s, i) => { const x = per(i.ingredientId, i.qty); return { kcal: s.kcal + x.kcal, protein: s.protein + x.protein }; }, { kcal: 0, protein: 0 });
+  return { ...m, proteinG: Math.round(t.protein), kcal: Math.round(t.kcal) };
+}
+
+// ── Compra y plantas ─────────────────────────────────────────────────────────
+
+const plural = (label: string, n: number) => (n === 1 ? label : /[aeiouk]$/.test(label) ? `${label}s` : `${label}es`);
+const fmtKg = (g: number) => (g >= 1000 ? `${(Math.round(g / 100) / 10).toString().replace('.', ',')} kg` : `${Math.round(g / 10) * 10} g`);
+
+export function buildShopping(days: MenuDay[], prefs: DietPrefs): ShoppingItem[] {
+  const sum = new Map<string, number>();
+  days.forEach(d => d.meals.filter(m => m.origen !== 'fuera').forEach(m =>
+    mealItems(m, prefs).forEach(i => sum.set(i.ingredientId, (sum.get(i.ingredientId) ?? 0) + i.qty))));
+  return [...sum.entries()].map(([id, raw]) => {
+    const ing = ingredientById(id)!;
+    const qty = ing.unit === 'ud' ? Math.round(raw * 10) / 10 : Math.round(raw);
+    let label: string;
+    if (ing.envase) { const n = Math.max(1, Math.ceil(qty / ing.envase.size - 1e-9)); label = `${n} ${plural(ing.envase.label, n)}`; }
+    else label = ing.unit === 'ud' ? `${Math.ceil(qty)} ud` : qty < 10 ? 'un poco' : fmtKg(qty);
+    return { ingredientId: id, nombre: ing.nombre, section: ing.section, qty, unit: ing.unit, label };
+  }).sort((a, b) => SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section) || a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+export function countPlants(days: MenuDay[], prefs: DietPrefs): number {
+  const ids = new Set<string>();
+  days.forEach(d => d.meals.forEach(m => mealItems(m, prefs).forEach(i => { if (ingredientById(i.ingredientId)!.tags.includes('planta')) ids.add(i.ingredientId); })));
+  return ids.size;
+}
+
+// ── Batch ────────────────────────────────────────────────────────────────────
+
+const APARATO_ORDER: Recipe['aparato'][] = ['horno', 'air_fryer', 'robot', 'sarten', 'ninguno'];
+const letter = (day: string) => DAY_LETTER[weekdayOf(day) - 1];
+
+export function describeBatch(days: MenuDay[], items: BatchItem[], prefs: DietPrefs): MenuPlan['batch'] {
+  if (!items.length) return { items: [], pasos: [], minContigo: 0, minSolo: 0, destino: '' };
+  const bases = [...new Set(items.map(i => i.recipeId))].map(id => resolveRecipe(recipeById(id)!, prefs)!)
+    .sort((a, b) => APARATO_ORDER.indexOf(a.aparato) - APARATO_ORDER.indexOf(b.aparato) || b.minSolo - a.minSolo);
+  const tuppers = items.reduce((s, i) => s + i.tuppers, 0);
+  const pasos: string[] = [];
+  if (bases.length > 1) pasos.push(`Empieza por ${bases[0].nombre.toLowerCase()}: mientras se hace, prepara lo demás.`);
+  bases.forEach(b => b.pasos.forEach(p => pasos.push(`${b.nombre}: ${p}`)));
+  items.forEach(i => {
+    const b = bases.find(x => x.id === i.recipeId)!;
+    const v = b.variations?.find(x => x.id === i.variationId);
+    pasos.push(`${i.tuppers} ${i.tuppers === 1 ? 'tupper' : 'tuppers'} ${b.nombre.toLowerCase()} · ${v?.nombre.toLowerCase() ?? ''} (${i.days.map(letter).join(', ')}): ${v?.paso ?? ''}`);
+  });
+  const groups = (o: Origen) => [...new Set(days.filter(d => d.meals.some(m => m.origen === o)).map(d => letter(d.day)))];
+  const destino = (['nevera', 'congelador'] as Origen[]).filter(o => groups(o).length).map(o => `${groups(o).join(', ')} → ${o}`).join(' · ');
+  return {
+    items, pasos, destino,
+    minContigo: bases.reduce((s, b) => s + b.minContigo, 0) + 2 * tuppers,
+    minSolo: Math.max(...bases.map(b => b.minSolo)),
+  };
+}
+
+// ── Generador ────────────────────────────────────────────────────────────────
+
+interface TupperSlot { day: string; slot: Slot; origen: Origen }
+
+export function planMenu(i: { weekStart: string; days: DayInfo[]; prefs: DietPrefs; targets: { proteinG: number; kcal: number | null }; history: MenuPlan[]; seed: string }): MenuPlan {
+  const r = rng(i.seed);
+  const prefs = i.prefs;
+  const allowed = allowedRecipes(prefs);
+  const kind = (k: Recipe['kind']) => allowed.filter(x => x.kind === k);
+  const avisos: string[] = [];
+  const days = [...i.days].sort((a, b) => a.day.localeCompare(b.day));
+
+  // 1. Estructura de cada día y huecos de tupper.
+  const skeleton: { info: DayInfo; meals: Meal[] }[] = days.map(info => {
+    const wd = weekdayOf(info.day);
+    const surgery = info.kind === 'cirugia_d1' || info.kind === 'cirugia_seguimiento';
+    const m: Meal[] = [];
+    const add = (slot: Slot, origen: Origen) => m.push({ slot, origen, factor: 1, proteinG: 0, kcal: 0 });
+    if (info.earlyBox && !surgery) add('pre', 'sin_cocinar');
+    add('batido', 'sin_cocinar');
+    add('media_manana', 'sin_cocinar');
+    if (surgery) add('comida', 'congelador');
+    else if (info.kind === 'congreso') add('comida', 'fuera');
+    else if (info.kind === 'trabajo' && wd <= 5) add('comida', wd <= 3 ? 'nevera' : 'congelador');
+    else add('comida', 'fresco');
+    add('merienda', 'sin_cocinar');
+    add('cena', surgery ? 'congelador' : 'fresco');
+    if (info.kind === 'cirugia_d1') { add('guardia', 'sin_cocinar'); add('guardia', 'sin_cocinar'); add('guardia', 'sin_cocinar'); }
+    return { info, meals: m };
+  });
+
+  // Capacidad de nevera: lo que no cabe pasa al congelador (empezando por el día más tardío).
+  const nevera = skeleton.flatMap(d => d.meals.filter(m => m.origen === 'nevera'));
+  nevera.slice(prefs.neveraTuppers).forEach(m => { m.origen = 'congelador'; });
+  const tupperSlots: TupperSlot[] = skeleton.flatMap(d => d.meals.filter(m => TUPPER.includes(m.origen)).map(m => ({ day: d.info.day, slot: m.slot, origen: m.origen })));
+  const frozen = tupperSlots.filter(t => t.origen === 'congelador').length;
+  if (frozen > prefs.congeladorTuppers) avisos.push(`No caben ${frozen - prefs.congeladorTuppers} tuppers en el congelador`);
+
+  // 2. Bases: no repiten la semana anterior; prefieren no repetir la de antes y sumar plantas.
+  const prev1 = new Set(i.history[0]?.batch.items.map(b => b.recipeId) ?? []);
+  const prev2 = new Set(i.history[1]?.batch.items.map(b => b.recipeId) ?? []);
+  const total = tupperSlots.length;
+  const nBases = total === 0 ? 0 : total <= 3 ? 1 : total <= 7 ? 2 : 3;
+  let pool = shuffle(kind('base').filter(b => !prev1.has(b.id)), r);
+  if (pool.length < nBases) pool = shuffle(kind('base'), r);
+  pool = [...pool.filter(b => !prev2.has(b.id)), ...pool.filter(b => prev2.has(b.id))];
+  const chosen: Recipe[] = [];
+  const plantsOf = (b: Recipe) => new Set(mealItems({ recipeId: b.id, factor: 1 }, prefs).filter(x => ingredientById(x.ingredientId)!.tags.includes('planta')).map(x => x.ingredientId));
+  const seen = new Set<string>();
+  while (chosen.length < nBases && pool.length) {
+    const needFrozen = frozen > 0 && !chosen.some(b => b.congelable);
+    const cands = pool.filter(b => !needFrozen || b.congelable);
+    const pickFrom = (cands.length ? cands : pool).slice(0, 3);
+    const best = pickFrom.reduce((a, b) => ([...plantsOf(b)].filter(x => !seen.has(x)).length > [...plantsOf(a)].filter(x => !seen.has(x)).length ? b : a));
+    chosen.push(best);
+    plantsOf(best).forEach(x => seen.add(x));
+    pool = pool.filter(b => b.id !== best.id);
+  }
+
+  // 3. Reparto de tuppers: congelador solo a bases congelables; equilibrado.
+  const assign = new Map<TupperSlot, Recipe>();
+  const count = new Map<string, number>(chosen.map(b => [b.id, 0]));
+  const least = (cands: Recipe[]) => cands.reduce((a, b) => (count.get(b.id)! < count.get(a.id)! ? b : a));
+  if (chosen.length) {
+    const freezable = chosen.filter(b => b.congelable);
+    tupperSlots.filter(t => t.origen === 'congelador').forEach(t => { const b = least(freezable.length ? freezable : chosen); assign.set(t, b); count.set(b.id, count.get(b.id)! + 1); });
+    tupperSlots.filter(t => t.origen === 'nevera').forEach(t => { const b = least(chosen); assign.set(t, b); count.set(b.id, count.get(b.id)! + 1); });
+  }
+  // Variaciones: rotan dentro de cada base, evitando la del día anterior.
+  const used = new Map<string, Set<string>>(); // día → recipe/variation
+  const rot = new Map<string, number>(chosen.map(b => [b.id, Math.floor(r() * (b.variations?.length ?? 1))]));
+  const varOf = new Map<TupperSlot, string>();
+  [...tupperSlots].sort((a, b) => a.day.localeCompare(b.day) || SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot)).forEach(t => {
+    const b = assign.get(t);
+    if (!b) return;
+    const vs = b.variations ?? [];
+    const prevDay = used.get(days[days.findIndex(d => d.day === t.day) - 1]?.day ?? '') ?? new Set();
+    let k = rot.get(b.id)!;
+    for (let n = 0; n < vs.length && prevDay.has(`${b.id}/${vs[k % vs.length].id}`); n++) k++;
+    const v = vs[k % vs.length];
+    rot.set(b.id, k + 1);
+    varOf.set(t, v.id);
+    (used.get(t.day) ?? used.set(t.day, new Set()).get(t.day)!).add(`${b.id}/${v.id}`);
+  });
+  const batchMap = new Map<string, BatchItem>();
+  tupperSlots.forEach(t => {
+    const b = assign.get(t); if (!b) return;
+    const key = `${b.id}/${varOf.get(t)}`;
+    const item = batchMap.get(key) ?? { recipeId: b.id, variationId: varOf.get(t)!, tuppers: 0, days: [] };
+    item.tuppers++; if (!item.days.includes(t.day)) item.days.push(t.day);
+    batchMap.set(key, item);
+  });
+
+  // 4. Cenas frescas (con una de pescado si toca) y comidas de fin de semana.
+  const k = prefs.pescadoCadaSemanas;
+  const fishDue = k > 0 && i.history.slice(0, k - 1).every(h => !planHasFish(h));
+  const fishCenas = shuffle(kind('cena').filter(c => isFishRecipe(c)), r);
+  const otherCenas = shuffle(kind('cena').filter(c => !isFishRecipe(c)), r);
+  const freshCenaDays = skeleton.filter(d => d.meals.some(m => m.slot === 'cena' && m.origen === 'fresco'));
+  const fishDay = fishDue && fishCenas.length && freshCenaDays.length ? freshCenaDays[Math.floor(r() * freshCenaDays.length)].info.day : null;
+  let ci = 0;
+  const finde = shuffle(kind('comida_finde'), r);
+  let fi = 0;
+  const snacks = shuffle(kind('snack'), r);
+  const guardias = snacks.filter(s => s.guardia).length ? snacks.filter(s => s.guardia) : snacks;
+  const pres = shuffle(kind('pre'), r);
+  const batido = kind('batido')[0];
+  let si = 0, gi = 0, pi = 0;
+
+  const comidaTarget = i.targets.proteinG * COMIDA_SHARE, cenaTarget = i.targets.proteinG * CENA_SHARE;
+  const baseFactor = new Map(chosen.map(b => [b.id, proteinFactor(b, undefined, comidaTarget)]));
+
+  skeleton.forEach(d => d.meals.forEach(m => {
+    const t = tupperSlots.find(x => x.day === d.info.day && x.slot === m.slot);
+    if (t && assign.get(t)) { const b = assign.get(t)!; m.recipeId = b.id; m.variationId = varOf.get(t); m.factor = baseFactor.get(b.id)!; return; }
+    if (TUPPER.includes(m.origen)) { m.origen = 'fresco'; } // sin bases posibles: se cocina en el día
+    if (m.origen === 'fuera') return;
+    if (m.slot === 'cena') {
+      const c = d.info.day === fishDay ? fishCenas[0] : otherCenas[ci++ % Math.max(1, otherCenas.length)];
+      if (c) { m.recipeId = c.id; m.factor = proteinFactor(c, undefined, cenaTarget); }
+    } else if (m.slot === 'comida') {
+      const c = finde[fi++ % Math.max(1, finde.length)];
+      if (c) { m.recipeId = c.id; m.factor = proteinFactor(c, undefined, comidaTarget); }
+    } else if (m.slot === 'media_manana' || m.slot === 'merienda') {
+      const s = snacks[si++ % Math.max(1, snacks.length)]; if (s) m.recipeId = s.id;
+    } else if (m.slot === 'guardia') {
+      const s = guardias[gi++ % Math.max(1, guardias.length)]; if (s) m.recipeId = s.id;
+    } else if (m.slot === 'pre') {
+      const s = pres[pi++ % Math.max(1, pres.length)]; if (s) m.recipeId = s.id;
+    } else if (m.slot === 'batido' && batido) m.recipeId = batido.id;
+  }));
+  // Huecos que se quedaron sin receta (exclusiones muy amplias) desaparecen, salvo «fuera».
+  skeleton.forEach(d => { d.meals = d.meals.filter(m => m.recipeId || m.origen === 'fuera'); });
+
+  // 5. Hidratos de la comida para acercarse a las kcal (un solo factor para la semana).
+  let menuDays: MenuDay[] = skeleton.map(d => ({ day: d.info.day, meals: d.meals.map(m => estimate(m, prefs)) }));
+  if (i.targets.kcal) {
+    const avg = menuDays.reduce((s, d) => s + d.meals.reduce((a, m) => a + m.kcal, 0), 0) / Math.max(1, menuDays.length);
+    const hidratoKcal = menuDays.flatMap(d => d.meals.filter(m => m.slot === 'comida')).reduce((s, m) =>
+      s + mealItems(m, prefs).filter(x => x.hidrato).reduce((a, x) => a + per(x.ingredientId, x.qty).kcal, 0), 0) / Math.max(1, menuDays.length);
+    if (hidratoKcal > 0) {
+      const hf = Math.round(clamp(1 + (i.targets.kcal - avg) / hidratoKcal, 0.7, 1.5) * 20) / 20;
+      if (hf !== 1) menuDays = menuDays.map(d => ({ day: d.day, meals: d.meals.map(m => (m.slot === 'comida' && m.recipeId ? estimate({ ...m, hidratoFactor: hf }, prefs) : m)) }));
+    }
+  }
+
+  const items = [...batchMap.values()];
+  const plan: MenuPlan = {
+    version: 1, weekStart: i.weekStart,
+    inputs: {
+      prefs, targets: i.targets,
+      prevBases: [...new Set([...prev1, ...prev2])],
+      lastFishWeek: fishDay ? i.weekStart : (i.history.find(planHasFish)?.weekStart ?? null),
+    },
+    days: menuDays,
+    batch: describeBatch(menuDays, items, prefs),
+    compra: buildShopping(menuDays, prefs),
+    plantas: countPlants(menuDays, prefs),
+    avisos,
+  };
+  return plan;
+}

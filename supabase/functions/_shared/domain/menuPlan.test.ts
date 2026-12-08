@@ -1,0 +1,183 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_DIET, allowedRecipes, buildShopping, countPlants, kcalTarget, planMenu, proteinTarget, type DayInfo, type DietPrefs, type MenuPlan } from './menuPlan';
+import { ingredientById, recipeById } from './recipes';
+
+const WS = '2027-01-04'; // lunes
+const days = (over: Partial<Record<number, Partial<DayInfo>>> = {}): DayInfo[] =>
+  ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10'].map((day, i) => ({
+    day, kind: i < 5 ? 'trabajo' : 'libre', earlyBox: [0, 1, 3].includes(i) && i !== 1 ? true : i === 1 ? false : false, ...over[i],
+  }));
+// L, J con CrossFit temprano; M sin él.
+const week = (over?: Partial<Record<number, Partial<DayInfo>>>) => days({ 0: { earlyBox: true }, 1: { earlyBox: false }, 3: { earlyBox: true }, ...over });
+const T = { proteinG: 145, kcal: 2900 };
+const plan = (o: { days?: DayInfo[]; prefs?: Partial<DietPrefs>; history?: MenuPlan[]; seed?: string; targets?: { proteinG: number; kcal: number | null } } = {}) =>
+  planMenu({ weekStart: WS, days: o.days ?? week(), prefs: { ...DEFAULT_DIET, ...o.prefs }, targets: o.targets ?? T, history: o.history ?? [], seed: o.seed ?? WS });
+
+const meal = (p: MenuPlan, day: string, slot: string) => p.days.find(d => d.day === day)!.meals.find(m => m.slot === slot);
+const allIngredients = (p: MenuPlan) => p.days.flatMap(d => d.meals).flatMap(m => {
+  if (!m.recipeId) return [];
+  const r = recipeById(m.recipeId)!;
+  const v = r.variations?.find(x => x.id === m.variationId);
+  return [...r.items, ...(v?.extra ?? [])].map(i => ingredientById(i.ingredientId)!);
+});
+const isFish = (id?: string) => !!id && recipeById(id)!.items.some(i => ingredientById(i.ingredientId)!.tags.includes('pescado'));
+const fishDinners = (p: MenuPlan) => p.days.filter(d => isFish(d.meals.find(m => m.slot === 'cena')?.recipeId)).length;
+
+describe('planMenu', () => {
+  it('es determinista con la misma semilla y varía con otras', () => {
+    expect(plan()).toEqual(plan());
+    const bases = (s: string) => plan({ seed: s }).batch.items.map(b => b.recipeId).sort().join();
+    const variants = new Set(Array.from({ length: 10 }, (_, i) => bases(`s${i}`)));
+    expect(variants.size).toBeGreaterThan(1);
+  });
+
+  it('estructura de comidas según el entreno temprano', () => {
+    const p = plan();
+    expect(meal(p, '2027-01-04', 'pre')).toBeDefined();
+    expect(meal(p, '2027-01-04', 'batido')).toBeDefined();
+    expect(meal(p, '2027-01-05', 'pre')).toBeUndefined();
+    expect(meal(p, '2027-01-05', 'batido')).toBeDefined();
+    p.days.forEach(d => ['media_manana', 'comida', 'merienda', 'cena'].forEach(s =>
+      expect(d.meals.some(m => m.slot === s), `${d.day} ${s}`).toBe(true)));
+  });
+
+  it('nevera de lunes a miércoles, congelador después y fresco el fin de semana', () => {
+    const p = plan();
+    ['2027-01-04', '2027-01-05', '2027-01-06'].forEach(d => expect(meal(p, d, 'comida')!.origen).toBe('nevera'));
+    ['2027-01-07', '2027-01-08'].forEach(d => {
+      const m = meal(p, d, 'comida')!;
+      expect(m.origen).toBe('congelador');
+      expect(recipeById(m.recipeId!)!.congelable).toBe(true);
+    });
+    ['2027-01-09', '2027-01-10'].forEach(d => expect(meal(p, d, 'comida')!.origen).toBe('fresco'));
+    p.days.filter(d => d.day > '2027-01-06').forEach(d => d.meals.forEach(m => expect(m.origen).not.toBe('nevera')));
+  });
+
+  it('2 bases que no repiten la semana anterior y variaciones distintas en días seguidos', () => {
+    const prev = plan({ seed: 'prev' });
+    const p = plan({ history: [prev] });
+    const bases = [...new Set(p.batch.items.map(b => b.recipeId))];
+    expect(bases).toHaveLength(2);
+    bases.forEach(b => expect(prev.batch.items.map(x => x.recipeId)).not.toContain(b));
+    for (let i = 0; i < 4; i++) {
+      const a = p.days[i].meals.find(m => m.slot === 'comida')!, b = p.days[i + 1].meals.find(m => m.slot === 'comida')!;
+      expect(`${a.recipeId}/${a.variationId}`).not.toBe(`${b.recipeId}/${b.variationId}`);
+    }
+    expect(p.inputs.prevBases).toEqual(expect.arrayContaining(prev.batch.items.map(x => x.recipeId)));
+  });
+
+  it('con más de 7 tuppers usa 3 bases', () => {
+    const p = plan({ days: week({ 1: { kind: 'cirugia_d1' }, 2: { kind: 'cirugia_seguimiento' }, 5: { kind: 'cirugia_seguimiento' } }) });
+    expect(p.batch.items.reduce((s, b) => s + b.tuppers, 0)).toBeGreaterThan(7);
+    expect(new Set(p.batch.items.map(b => b.recipeId)).size).toBe(3);
+  });
+
+  it('exclusiones: nada con la etiqueta excluida, tampoco en variaciones', () => {
+    for (const seed of ['a', 'b', 'c', 'd', 'e']) {
+      const p = plan({ prefs: { exclusiones: ['cerdo', 'frutos_secos'] }, seed });
+      allIngredients(p).forEach(i => expect(i.tags, i.id).not.toContain('frutos_secos'));
+      allIngredients(p).forEach(i => expect(i.tags, i.id).not.toContain('cerdo'));
+      p.compra.forEach(c => expect(ingredientById(c.ingredientId)!.tags).not.toContain('frutos_secos'));
+    }
+    const sat = allowedRecipes({ ...DEFAULT_DIET, exclusiones: ['frutos_secos'] }).find(r => r.id === 'ternera_salteada')!;
+    expect(sat).toBeDefined();
+    expect(sat.variations!.map(v => v.id)).not.toContain('satay');
+  });
+
+  it('sin lactosa: la compra lleva las versiones sin lactosa', () => {
+    const p = plan({ prefs: { sinLactosa: true } });
+    p.compra.forEach(c => expect(ingredientById(c.ingredientId)!.tags, c.ingredientId).not.toContain('lactosa'));
+    expect(p.compra.some(c => c.ingredientId === 'leche_sl')).toBe(true);
+    const batido = allowedRecipes({ ...DEFAULT_DIET, sinLactosa: true }).find(r => r.kind === 'batido')!;
+    expect(batido.items.map(i => i.ingredientId)).toContain('leche_sl');
+  });
+
+  it('pescado: una cena cuando toca, ninguna si no', () => {
+    expect(fishDinners(plan({ prefs: { pescadoCadaSemanas: 2 } }))).toBe(1);
+    const withFish = plan({ prefs: { pescadoCadaSemanas: 1 } });
+    expect(fishDinners(withFish)).toBe(1);
+    expect(withFish.inputs.lastFishWeek).toBe(WS);
+    expect(fishDinners(plan({ prefs: { pescadoCadaSemanas: 2 }, history: [withFish] }))).toBe(0);
+    expect(fishDinners(plan({ prefs: { pescadoCadaSemanas: 1 }, history: [withFish] }))).toBe(1);
+    expect(fishDinners(plan({ prefs: { pescadoCadaSemanas: 0 } }))).toBe(0);
+    for (const seed of ['a', 'b', 'c', 'd']) {
+      const p = plan({ prefs: { pescadoCadaSemanas: 1 }, seed, days: week({ 2: { kind: 'cirugia_d1' } }) });
+      p.days.forEach(d => d.meals.forEach(m => { if (m.slot !== 'cena') expect(isFish(m.recipeId)).toBe(false); }));
+      expect(isFish(meal(p, '2027-01-06', 'cena')!.recipeId)).toBe(false);
+    }
+  });
+
+  it('cirugía: comida y cena de tupper, snacks de guardia; congreso come fuera', () => {
+    const p = plan({ days: week({ 1: { kind: 'cirugia_d1' }, 2: { kind: 'cirugia_seguimiento' }, 3: { kind: 'congreso' } }) });
+    ['2027-01-05', '2027-01-06'].forEach(d => {
+      expect(meal(p, d, 'comida')!.origen).toBe('congelador');
+      expect(meal(p, d, 'cena')!.origen).toBe('congelador');
+    });
+    const guardia = p.days[1].meals.filter(m => m.slot === 'guardia');
+    expect(guardia).toHaveLength(3);
+    guardia.forEach(g => expect(recipeById(g.recipeId!)!.guardia).toBe(true));
+    expect(p.days[2].meals.filter(m => m.slot === 'guardia')).toHaveLength(0);
+    expect(meal(p, '2027-01-07', 'comida')!.origen).toBe('fuera');
+  });
+
+  it('si no caben en el congelador, avisa sin fallar', () => {
+    const p = plan({ prefs: { congeladorTuppers: 2 }, days: week({ 1: { kind: 'cirugia_d1' } }) });
+    const frozen = p.days.flatMap(d => d.meals).filter(m => m.origen === 'congelador').length;
+    expect(p.avisos).toContain(`No caben ${frozen - 2} tuppers en el congelador`);
+  });
+
+  it('una semana sin trabajo no tiene batch', () => {
+    const p = plan({ days: days({ 0: { kind: 'libre' }, 1: { kind: 'libre' }, 2: { kind: 'libre' }, 3: { kind: 'libre' }, 4: { kind: 'libre' } }) });
+    expect(p.batch.items).toEqual([]);
+    p.days.forEach(d => d.meals.forEach(m => expect(['nevera', 'congelador']).not.toContain(m.origen)));
+  });
+
+  it('raciones', () => {
+    expect(proteinTarget(80)).toBe(145);
+    expect(kcalTarget(null, 500)).toBeNull();
+    expect(kcalTarget(1700, 500)).toBe(2600); // (1700·1,1 + 500)·1,1 = 2607 → 2600
+    const p = plan();
+    p.days.forEach(d => d.meals.filter(m => m.slot === 'comida' || m.slot === 'cena').forEach(m => {
+      expect(m.factor).toBeGreaterThanOrEqual(0.7);
+      expect(m.factor).toBeLessThanOrEqual(1.6);
+    }));
+    const noKcal = plan({ targets: { proteinG: 145, kcal: null } });
+    noKcal.days.forEach(d => d.meals.forEach(m => expect(m.hidratoFactor ?? 1).toBe(1)));
+    expect(p.days[0].meals.reduce((s, m) => s + m.proteinG, 0)).toBeGreaterThan(80);
+  });
+
+  it('cuenta plantas distintas', () => {
+    const d = [{ day: WS, meals: [
+      { slot: 'cena' as const, recipeId: 'tortilla_espinacas', factor: 1, origen: 'fresco' as const, proteinG: 0, kcal: 0 },
+      { slot: 'merienda' as const, recipeId: 'barrita_platano', factor: 1, origen: 'sin_cocinar' as const, proteinG: 0, kcal: 0 },
+    ] }];
+    // espinacas, pan integral, aceite + barrita de avena, plátano
+    expect(countPlants(d, DEFAULT_DIET)).toBe(5);
+    expect(plan().plantas).toBeGreaterThan(10);
+  });
+
+  it('la compra suma entre días y redondea a envases', () => {
+    const d = ['2027-01-04', '2027-01-05'].map(day => ({ day, meals: [{ slot: 'cena' as const, recipeId: 'tortilla_espinacas', factor: 1, origen: 'fresco' as const, proteinG: 0, kcal: 0 }] }));
+    const c = buildShopping(d, DEFAULT_DIET);
+    const huevo = c.find(x => x.ingredientId === 'huevo')!;
+    expect(huevo.qty).toBe(6);
+    expect(huevo.label).toBe('1 docena');
+    const esp = c.find(x => x.ingredientId === 'espinacas')!;
+    expect(esp.qty).toBe(200);
+    expect(esp.label).toBe('1 bolsa');
+    const big = buildShopping(Array.from({ length: 8 }, (_, i) => ({ day: `2027-01-0${i + 1}`, meals: [{ slot: 'cena' as const, recipeId: 'tortilla_espinacas', factor: 1, origen: 'fresco' as const, proteinG: 0, kcal: 0 }] })), DEFAULT_DIET);
+    expect(big.find(x => x.ingredientId === 'espinacas')!.label).toBe('2 bolsas');
+    const batidos = buildShopping(Array.from({ length: 5 }, (_, i) => ({ day: `2027-01-0${i + 1}`, meals: [{ slot: 'batido' as const, recipeId: 'batido', factor: 1, origen: 'sin_cocinar' as const, proteinG: 0, kcal: 0 }] })), DEFAULT_DIET);
+    expect(batidos.find(x => x.ingredientId === 'leche')!.label).toBe('2 briks');
+    const curry = buildShopping([{ day: WS, meals: [{ slot: 'comida' as const, recipeId: 'pollo_arroz', variationId: 'pimenton_limon', factor: 1, origen: 'nevera' as const, proteinG: 0, kcal: 0 }] }], DEFAULT_DIET);
+    expect(curry.find(x => x.ingredientId === 'pimenton')!.label).toBe('un poco');
+  });
+
+  it('el batch describe a dónde va cada tupper', () => {
+    const p = plan();
+    expect(p.batch.destino).toBe('L, M, X → nevera · J, V → congelador');
+    expect(p.batch.pasos.length).toBeGreaterThan(3);
+    expect(p.batch.minContigo).toBeGreaterThan(0);
+    expect(p.batch.items.reduce((s, b) => s + b.tuppers, 0)).toBe(5);
+  });
+});
