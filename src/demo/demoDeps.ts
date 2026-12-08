@@ -77,12 +77,13 @@ export const demoSemanaDeps: SemanaDeps = {
     if (midWeek) {
       const days = Array.from({ length: 7 }, (_, i) => shiftDay(weekStart, i)).filter(d => d >= today);
       const fresh = planMenu({ weekStart, days: dayInfos(days, acts, w.ctx), prefs: DEFAULT_DIET, targets: { proteinG: 140, kcal: 2800 }, history: [], seed: `${weekStart}/${today}`, noBatch: true });
-      demoMenus.set(weekStart, replanFrom(stored!, fresh, today).plan);
-    } else {
-      demoMenus.set(weekStart, demoMenu(weekStart, acts, w.ctx));
-      demoChecks.set(weekStart, new Set());
+      const r = replanFrom(stored!, fresh, today);
+      demoMenus.set(weekStart, r.plan);
+      return { count, menu: r.cambios.length > 0, replanned: r.cambios.length > 0 };
     }
-    return { count, menu: true, replanned: midWeek };
+    demoMenus.set(weekStart, demoMenu(weekStart, acts, w.ctx));
+    demoChecks.set(weekStart, new Set());
+    return { count, menu: true };
   },
   async loadMeTime(weekStart) { return store.meTime.get(weekStart) ?? []; },
   async saveMeTime(weekStart, items) { store.meTime.set(weekStart, items); },

@@ -104,10 +104,11 @@ Deno.serve(async (req) => {
   // Semana ya empezada y con menú: se reajusta desde hoy (lo pasado y el batch cocinado se quedan) y la compra
   // pasa a ser solo lo que falta. Si no, menú nuevo.
   const midWeek = genMenu !== false && !!stored && today >= weekStart && today <= shiftDay(weekStart, 6);
+  const replan = midWeek ? replanFrom(stored!, planMenu({
+    weekStart, days: infos.filter(d => d.day >= today), prefs, history, seed: `${weekStart}/${today}`, targets: menuTargets, kcalAdjust, noBatch: true,
+  }), today) : null;
   const menu: MenuPlan | null = genMenu === false ? stored
-    : midWeek ? replanFrom(stored!, planMenu({
-      weekStart, days: infos.filter(d => d.day >= today), prefs, history, seed: `${weekStart}/${today}`, targets: menuTargets, kcalAdjust, noBatch: true,
-    }), today).plan
+    : replan ? replan.plan
     : planMenu({ weekStart, days: infos, prefs, history, seed: weekStart, targets: menuTargets, kcalAdjust });
   if (genMenu !== false && menu) {
     const up = await db.from('meal_plan').upsert({ user_id: userId, week_start: weekStart, plan: menu, generated_at: new Date().toISOString() }, { onConflict: 'user_id,week_start' });
@@ -139,5 +140,7 @@ Deno.serve(async (req) => {
     if (ins.error) return json({ error: ins.error.message }, 500);
   }
   await db.from('week_plan').update({ generated_at: now }).eq('user_id', userId).eq('week_start', weekStart);
-  return json({ count: rows.length, menu: genMenu !== false, replanned: midWeek });
+  // A mitad de semana sin días cambiados el menú se queda igual: no se anuncia.
+  const replanned = !!replan && replan.cambios.length > 0;
+  return json({ count: rows.length, menu: genMenu !== false && (!replan || replanned), replanned });
 });
