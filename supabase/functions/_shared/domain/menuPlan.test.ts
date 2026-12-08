@@ -189,6 +189,13 @@ describe('planMenu', () => {
     });
   });
 
+  it('los hidratos que van por unidades se redondean a unidades enteras', () => {
+    const tortillas = (hidratoFactor: number) => mealItems({ recipeId: 'fajitas_ternera', factor: 1, hidratoFactor }, DEFAULT_DIET).find(i => i.ingredientId === 'tortilla_trigo')!.qty;
+    expect(tortillas(1.6)).toBe(3);
+    expect(tortillas(1.8)).toBe(4);
+    expect(tortillas(0.7)).toBe(1);
+  });
+
   it('el aceite extra se suma al aceite de la receta', () => {
     const items = mealItems({ recipeId: 'pollo_arroz', variationId: 'pimenton_limon', factor: 1, aceiteG: 10 }, DEFAULT_DIET);
     expect(items.filter(i => i.ingredientId === 'aceite')).toEqual([expect.objectContaining({ qty: 15 })]);

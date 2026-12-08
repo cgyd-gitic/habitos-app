@@ -86,6 +86,10 @@ export function allowedRecipes(prefs: DietPrefs): Recipe[] {
   return RECIPES.flatMap(r => { const x = resolveRecipe(r, prefs); return x ? [x] : []; });
 }
 
+/** Los hidratos por gramos se escalan tal cual; los que van por unidades (tortillas) a unidades enteras, mínimo 1. */
+const scaleHidrato = (i: RecipeItem, f: number) =>
+  ingredientById(i.ingredientId)!.unit === 'ud' ? Math.max(1, Math.round(i.qty * f)) : i.qty * f;
+
 /** Ingredientes de una comida ya escalados (para la receta, la compra y las estimaciones). */
 export function mealItems(m: Pick<Meal, 'recipeId' | 'variationId' | 'factor' | 'hidratoFactor' | 'aceiteG'>, prefs: DietPrefs): RecipeItem[] {
   const base = m.recipeId ? recipeById(m.recipeId) : undefined;
@@ -93,7 +97,7 @@ export function mealItems(m: Pick<Meal, 'recipeId' | 'variationId' | 'factor' | 
   if (!r) return [];
   const v = r.variations?.find(x => x.id === m.variationId);
   const out = [
-    ...r.items.map(i => ({ ...i, qty: i.principal ? i.qty * m.factor : i.hidrato ? i.qty * (m.hidratoFactor ?? 1) : i.qty })),
+    ...r.items.map(i => ({ ...i, qty: i.principal ? i.qty * m.factor : i.hidrato ? scaleHidrato(i, m.hidratoFactor ?? 1) : i.qty })),
     ...(v?.extra ?? []),
   ];
   if (m.aceiteG) {
