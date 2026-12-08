@@ -78,9 +78,9 @@ test('persona: un aviso a las 18:30 en día de trabajo y 12:30 en día libre', (
   expect(toMadridHHmm(f[0].fireAt)).toBe('12:30');
 });
 
-test('sábado planificar 09:30, domingo batch 10:00', () => {
+test('sábado planificar 09:30; el batch del domingo ya no lo pone planDay (lo crea el menú)', () => {
   expect(toMadridHHmm(planDay('2026-12-12', FREE_DAY, undefined, 80, S, NO_EXTRAS).find(x => x.kind === 'planificar')!.fireAt)).toBe('09:30');
-  expect(toMadridHHmm(planDay('2026-12-13', FREE_DAY, undefined, 80, S, NO_EXTRAS).find(x => x.kind === 'batch')!.fireAt)).toBe('10:00');
+  expect(planDay('2026-12-13', FREE_DAY, undefined, 80, S, NO_EXTRAS).some(x => x.kind === 'batch')).toBe(false);
   expect(planDay('2026-12-07', TRABAJO_DAY, undefined, 80, S, NO_EXTRAS).some(x => x.kind === 'planificar' || x.kind === 'batch')).toBe(false);
 });
 

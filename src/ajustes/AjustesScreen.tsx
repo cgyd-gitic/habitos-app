@@ -6,6 +6,8 @@ import { TemplateEditor, type Template } from './TemplateEditor';
 import { SupplementsCard, type NewSupplement } from './SupplementsCard';
 import { PasswordCard } from './PasswordCard';
 import type { Supplement } from '@domain/supplements.ts';
+import { DEFAULT_DIET, type DietPrefs } from '@domain/menuPlan.ts';
+import { DIET_TAGS } from '@domain/recipes.ts';
 import './ajustes.css';
 
 export interface Settings {
@@ -17,7 +19,7 @@ export interface Settings {
   disconnect_time: string;
   work_start: string;
   work_end: string;
-  rules: { disabled?: NotifKind[]; measureEveryWeeks?: 2 | 3 | 4; armMode?: 'contraido' | 'relajado' };
+  rules: { disabled?: NotifKind[]; measureEveryWeeks?: 2 | 3 | 4; armMode?: 'contraido' | 'relajado'; diet?: Partial<DietPrefs> };
 }
 export interface Person { id: string; name: string; every_days: number }
 
@@ -58,6 +60,7 @@ export const NOTIF_LABELS: { kind: NotifKind; label: string }[] = [
   { kind: 'suplemento', label: 'Suplementos' },
   { kind: 'semana_pendiente', label: 'Semana sin generar' },
   { kind: 'medidas', label: 'Medidas y fotos' },
+  { kind: 'descongelar', label: 'Pasar tupper al frigorífico' },
 ];
 
 /** Postgres devuelve las horas como HH:mm:ss. */
@@ -244,6 +247,10 @@ export function AjustesScreen({ deps }: { deps: AjustesDeps }) {
         <PushCard deps={deps} />
       </Section>
 
+      <Section title="Comida">
+        <DietCard diet={{ ...DEFAULT_DIET, ...s.rules.diet }} onChange={diet => update({ rules: { ...s.rules, diet } })} />
+      </Section>
+
       <Section title="Personas">
         <div className="card">
           {persons.length === 0 && <p className="muted">Añade a quien quieras escribir con regularidad.</p>}
@@ -287,5 +294,42 @@ export function AjustesScreen({ deps }: { deps: AjustesDeps }) {
       {deps.setPassword && <div style={{ marginTop: 18 }}><PasswordCard setPassword={deps.setPassword} /></div>}
       <div style={{ marginTop: 18 }}><AtajoCard /></div>
     </main>
+  );
+}
+
+const FISH_OPTIONS: { v: DietPrefs['pescadoCadaSemanas']; label: string }[] = [{ v: 1, label: '1 semana' }, { v: 2, label: '2 semanas' }, { v: 3, label: '3 semanas' }, { v: 0, label: 'Nunca' }];
+
+function DietCard({ diet, onChange }: { diet: DietPrefs; onChange: (d: DietPrefs) => void }) {
+  const toggleTag = (tag: DietPrefs['exclusiones'][number]) =>
+    onChange({ ...diet, exclusiones: diet.exclusiones.includes(tag) ? diet.exclusiones.filter(t => t !== tag) : [...diet.exclusiones, tag] });
+  return (
+    <div className="card">
+      <p className="muted">Alimentos que no deben aparecer nunca en el menú:</p>
+      <div className="chips diet-chips">
+        {DIET_TAGS.map(t => (
+          <button key={t.tag} type="button" className={`chip ${diet.exclusiones.includes(t.tag) ? '' : 'g'}`} aria-pressed={diet.exclusiones.includes(t.tag)} onClick={() => toggleTag(t.tag)}>{t.label}</button>
+        ))}
+      </div>
+      <Switch label="Sin lactosa" checked={diet.sinLactosa} onChange={v => onChange({ ...diet, sinLactosa: v })} />
+      <div className="set-row">
+        <label htmlFor="fish-every">Pescado como mucho cada</label>
+        <select id="fish-every" className="field" value={String(diet.pescadoCadaSemanas)}
+          onChange={e => onChange({ ...diet, pescadoCadaSemanas: Number(e.target.value) as DietPrefs['pescadoCadaSemanas'] })}>
+          {FISH_OPTIONS.map(o => <option key={o.v} value={o.v}>{o.label}</option>)}
+        </select>
+      </div>
+      <div className="set-row">
+        <label htmlFor="fridge-tuppers">Tuppers en la nevera</label>
+        <select id="fridge-tuppers" className="field" value={String(diet.neveraTuppers)} onChange={e => onChange({ ...diet, neveraTuppers: Number(e.target.value) })}>
+          {Array.from({ length: 10 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </div>
+      <div className="set-row">
+        <label htmlFor="freezer-tuppers">Tuppers en el congelador</label>
+        <select id="freezer-tuppers" className="field" value={String(diet.congeladorTuppers)} onChange={e => onChange({ ...diet, congeladorTuppers: Number(e.target.value) })}>
+          {Array.from({ length: 16 }, (_, i) => i).map(n => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </div>
+    </div>
   );
 }

@@ -59,3 +59,47 @@ test('«Medidas y fotos» no sale si se midió hace poco o está desactivado', (
   expect(planWeek({ ...base, lastMeasureDay: '2026-12-01', measureEveryWeeks: 3 }).some(x => x.kind === 'medidas')).toBe(false);
   expect(planWeek({ ...base, lastMeasureDay: null, settings: { ...S, disabled: ['medidas'] } }).some(x => x.kind === 'medidas')).toBe(false);
 });
+
+import { dayInfos, menuNotifications } from './planWeek.ts';
+import { DEFAULT_DIET, planMenu } from './menuPlan.ts';
+import type { Activity } from './activities.ts';
+
+const mkAct = (day: string, kind: Activity['kind'], start?: string, end?: string): Activity => ({ id: `${day}-${kind}`, day, kind, start, end, optional: false, details: {} });
+const menuWeek = ['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'];
+
+test('dayInfos: CrossFit a las 7 es entreno temprano; Fuerza a las 19 no', () => {
+  const acts = [mkAct('2026-12-14', 'crossfit', '07:00', '08:00'), mkAct('2026-12-14', 'trabajo'), mkAct('2026-12-15', 'fuerza', '19:00', '19:50'), mkAct('2026-12-15', 'trabajo')];
+  const d = dayInfos(menuWeek, acts, {});
+  expect(d[0]).toEqual({ day: '2026-12-14', kind: 'trabajo', earlyBox: true });
+  expect(d[1].earlyBox).toBe(false);
+  expect(d[5].kind).toBe('libre');
+});
+
+test('menuNotifications: batch el domingo anterior y «descongelar» la víspera de cada tupper congelado', () => {
+  const acts = menuWeek.slice(0, 5).map(d => mkAct(d, 'trabajo'));
+  const plan = planMenu({ weekStart: '2026-12-14', days: dayInfos(menuWeek, acts, {}), prefs: DEFAULT_DIET, targets: { proteinG: 145, kcal: null }, history: [], seed: 'x' });
+  const n = menuNotifications(plan, id => `Receta ${id}`);
+  const batch = n.filter(x => x.kind === 'batch');
+  expect(batch).toHaveLength(1);
+  expect(formatInTimeZone(batch[0].fireAt, 'Europe/Madrid', 'yyyy-MM-dd HH:mm')).toBe('2026-12-13 10:00');
+  expect(batch[0].title).toMatch(/^Batch cooking · ~/);
+  expect(batch[0].data).toEqual(expect.objectContaining({ url: '#/comida' }));
+  const thaw = n.filter(x => x.kind === 'descongelar').map(x => formatInTimeZone(x.fireAt, 'Europe/Madrid', 'yyyy-MM-dd HH:mm'));
+  expect(thaw).toEqual(['2026-12-16 21:00', '2026-12-17 21:00']);
+  const jueves = plan.days.find(d => d.day === '2026-12-17')!.meals.find(m => m.slot === 'comida')!;
+  const t = n.find(x => x.kind === 'descongelar')!;
+  expect(t.title).toBe('Pasa el tupper al frigorífico');
+  expect(t.body).toBe(`Mañana comes Receta ${jueves.recipeId}. Sácalo del congelador.`);
+});
+
+test('menuNotifications: sin tuppers no hay batch', () => {
+  const plan = planMenu({ weekStart: '2026-12-14', days: dayInfos(menuWeek, [], {}), prefs: DEFAULT_DIET, targets: { proteinG: 145, kcal: null }, history: [], seed: 'x' });
+  expect(menuNotifications(plan, id => id)).toEqual([]);
+});
+
+import { MENU_KINDS, menuDeleteWindow } from './planWeek.ts';
+
+test('menuDeleteWindow: del domingo anterior a las 00:00 al domingo de la semana a las 00:00 (no pisa el batch de la siguiente)', () => {
+  expect(menuDeleteWindow('2026-12-14')).toEqual({ from: '2026-12-12T23:00:00.000Z', to: '2026-12-19T23:00:00.000Z' });
+  expect(MENU_KINDS).toEqual(['batch', 'descongelar']);
+});

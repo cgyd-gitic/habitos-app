@@ -26,7 +26,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const data = event.notification.data as { snoozeToken?: string };
+  const data = (event.notification.data ?? {}) as { snoozeToken?: string; url?: string };
   if (event.action === 'snooze' && data.snoozeToken) {
     event.waitUntil(fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/snooze`, {
       method: 'POST',
@@ -37,7 +37,13 @@ self.addEventListener('notificationclick', (event) => {
   }
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (all[0]) return all[0].focus();
-    return self.clients.openWindow(self.registration.scope);
+    // Solo rutas internas de la app (#/…): el aviso abre esa pantalla.
+    const target = data.url?.startsWith('#/') ? self.registration.scope + data.url : null;
+    if (all[0]) {
+      const c = await all[0].focus();
+      if (target && 'navigate' in c) await (c as WindowClient).navigate(target);
+      return c;
+    }
+    return self.clients.openWindow(target ?? self.registration.scope);
   })());
 });

@@ -1,6 +1,7 @@
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import type { Activity, ContextKind } from './activities.ts';
-import { shiftDay, weekdayOf } from './week.ts';
+import { classifyDay, shiftDay, weekdayOf } from './week.ts';
+import type { DayInfo, MenuPlan } from './menuPlan.ts';
 import { madridToUtc, planDay, type NotifSettings, type PlannedNotification } from './notifications.ts';
 import { personsDue } from './today.ts';
 
@@ -52,4 +53,53 @@ export function planWeek(i: WeekInputs): PlannedNotification[] {
 export function deleteWindow(days: string[]): { from: string; to: string } {
   const sorted = [...days].sort();
   return { from: madridToUtc(sorted[0], '00:00'), to: madridToUtc(shiftDay(sorted[sorted.length - 1], 1), '03:00') };
+}
+
+/** Tipo de día y entreno temprano (CrossFit o CF equipo antes de las 09:00) para el menú. */
+export function dayInfos(days: string[], acts: Activity[], contexts: Record<string, ContextKind>): DayInfo[] {
+  return days.map(day => ({
+    day,
+    kind: classifyDay(day, acts, contexts[day]),
+    earlyBox: acts.some(a => a.day === day && (a.kind === 'crossfit' || a.kind === 'cf_equipo') && !a.optional && !!a.start && a.start < '09:00'),
+  }));
+}
+
+const fmtDur = (min: number) => {
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+};
+
+/** Avisos que dependen del menú: el batch del domingo anterior a la semana y «descongelar» la víspera de cada tupper congelado. */
+export function menuNotifications(plan: MenuPlan, recipeName: (id: string) => string): PlannedNotification[] {
+  const out: PlannedNotification[] = [];
+  const b = plan.batch;
+  if (b.items.length) {
+    const bases = [...new Set(b.items.map(i => i.recipeId))].map(id => {
+      const n = b.items.filter(i => i.recipeId === id).reduce((s, i) => s + i.tuppers, 0);
+      return `${recipeName(id)} (${n} ${n === 1 ? 'tupper' : 'tuppers'})`;
+    });
+    out.push({
+      kind: 'batch', fireAt: madridToUtc(shiftDay(plan.weekStart, -1), '10:00'),
+      title: `Batch cooking · ~${fmtDur(b.minContigo + b.minSolo)} (${b.minContigo} contigo)`,
+      body: bases.join(' + '), data: { url: '#/comida' },
+    });
+  }
+  plan.days.forEach(d => {
+    const frozen = d.meals.find(m => m.origen === 'congelador' && m.recipeId);
+    if (!frozen) return;
+    out.push({
+      kind: 'descongelar', fireAt: madridToUtc(shiftDay(d.day, -1), '21:00'),
+      title: 'Pasa el tupper al frigorífico', body: `Mañana comes ${recipeName(frozen.recipeId!)}. Sácalo del congelador.`,
+      data: { url: '#/comida' },
+    });
+  });
+  return out;
+}
+
+/** Avisos que pertenecen al menú y no a los días: los reemplaza solo la generación de su semana. */
+export const MENU_KINDS = ['batch', 'descongelar'] as const;
+
+/** Ventana de los avisos del menú de una semana: del domingo anterior a las 00:00 al domingo de la semana a las 00:00. */
+export function menuDeleteWindow(weekStart: string): { from: string; to: string } {
+  return { from: madridToUtc(shiftDay(weekStart, -1), '00:00'), to: madridToUtc(shiftDay(weekStart, 6), '00:00') };
 }

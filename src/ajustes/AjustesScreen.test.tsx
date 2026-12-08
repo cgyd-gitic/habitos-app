@@ -178,3 +178,32 @@ test('el modo del brazo se guarda en rules.armMode', async () => {
   await userEvent.selectOptions(await screen.findByLabelText('Brazo'), 'relajado');
   expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ rules: { armMode: 'relajado' } }));
 });
+
+test('Comida: excluir un alimento lo guarda en rules.diet.exclusiones', async () => {
+  const save = vi.fn(async () => {});
+  renderAjustes({ saveSettings: save });
+  await userEvent.click(await screen.findByRole('button', { name: 'Cerdo' }));
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ rules: { diet: expect.objectContaining({ exclusiones: ['cerdo'] }) } }));
+  expect(screen.getByRole('button', { name: 'Cerdo' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Comida: «Sin lactosa», pescado «Nunca» y capacidad de nevera', async () => {
+  const save = vi.fn(async () => {});
+  renderAjustes({ saveSettings: save });
+  await userEvent.click(await screen.findByRole('switch', { name: 'Sin lactosa' }));
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ rules: { diet: expect.objectContaining({ sinLactosa: true }) } }));
+  const fish = screen.getByLabelText('Pescado como mucho cada') as HTMLSelectElement;
+  expect(fish.value).toBe('2');
+  await userEvent.selectOptions(fish, '0');
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ rules: { diet: expect.objectContaining({ pescadoCadaSemanas: 0 }) } }));
+  const fridge = screen.getByLabelText('Tuppers en la nevera') as HTMLSelectElement;
+  expect(fridge.value).toBe('4');
+  await userEvent.selectOptions(fridge, '3');
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ rules: { diet: expect.objectContaining({ neveraTuppers: 3 }) } }));
+  expect((screen.getByLabelText('Tuppers en el congelador') as HTMLSelectElement).value).toBe('6');
+});
+
+test('aparece el interruptor «Pasar tupper al frigorífico»', async () => {
+  renderAjustes();
+  expect(await screen.findByRole('switch', { name: 'Pasar tupper al frigorífico' })).toBeInTheDocument();
+});
