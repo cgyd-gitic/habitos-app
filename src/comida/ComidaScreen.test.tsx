@@ -13,7 +13,7 @@ const mk = (o: { kcal?: number | null; pescado?: 0 | 1 | 2 | 3 } = {}): MenuPlan
   days: DAYS.map((day, i): DayInfo => ({ day, kind: i < 5 ? 'trabajo' : 'libre', earlyBox: i === 0 })),
 });
 const deps = (plan: MenuPlan | null, over: Partial<ComidaDeps> = {}, moves: PantryMove[] = []): ComidaDeps => ({
-  load: vi.fn(async (ws: string) => ({ weekStart: ws, plan: ws === WS ? plan : null, checked: [], moves, plans: plan ? [plan] : [] })),
+  load: vi.fn(async (ws: string) => ({ weekStart: ws, plan: ws === WS ? plan : null, checked: [], moves, plans: plan ? [plan] : [], outs: [] })),
   savePlan: vi.fn(async () => []),
   toggleCheck: vi.fn(async () => {}),
   setStock: vi.fn(async () => {}),

@@ -26,7 +26,7 @@ function fakeDb(seed: Record<string, Row[]> = {}) {
 beforeEach(() => clear());
 
 test('sin menú guardado devuelve plan null', async () => {
-  expect(await loadComida(WS, fakeDb())).toEqual({ weekStart: WS, plan: null, checked: [], moves: [], plans: [] });
+  expect(await loadComida(WS, fakeDb())).toEqual({ weekStart: WS, plan: null, checked: [], moves: [], plans: [], outs: [] });
 });
 
 test('devuelve el menú y las casillas marcadas', async () => {
@@ -102,4 +102,14 @@ test('savePlan borra también la compra apuntada de lo que ya no está en la lis
   const db = fakeDb({ shopping_check: [{ ingredient_id: 'ya_no_esta' }] });
   await savePlan(WS, PLAN, db);
   expect(db.calls.remove).toContainEqual({ table: 'pantry_move', match: { week_start: WS, ingredient_id: 'ya_no_esta', kind: 'compra' } });
+});
+
+test('con despensa, carga también las comidas fuera para no descontarlas', async () => {
+  const db = fakeDb({
+    pantry_move: [{ ingredient_id: 'arroz', day: '2027-01-02', kind: 'ajuste', qty: 500, week_start: null, at: '2027-01-02T10:00:00Z' }],
+    meal_out: [{ day: '2027-01-05', slot: 'comida', label: 'Menú', kcal: 900, protein_g: 40, source: 'rapida' }],
+  });
+  const c = await loadComida(WS, db);
+  expect(c.outs).toEqual([{ day: '2027-01-05', slot: 'comida' }]);
+  expect(db.calls.select).toContainEqual({ table: 'meal_out', filter: { gte: { day: '2027-01-02' } } });
 });

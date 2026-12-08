@@ -44,3 +44,13 @@ test('guardar conserva el resto de reglas', async () => {
   expect(db.calls.find(c => c.op === 'upsert')).toEqual({ op: 'upsert', table: 'settings', extra: 'user_id',
     arg: { user_id: 'u', sex: 'm', rules: { armMode: 'relajado', ration: { adjustKcal: 150, since: '2027-01-20' } } } });
 });
+
+test('cuenta las comidas fuera desde que empezó a contar', async () => {
+  const db = fakeDb({
+    settings: [{ rules: { ration: { adjustKcal: 0, since: '2027-01-10' } } }],
+    meal_out: [{ day: '2027-01-12' }, { day: '2027-01-15' }],
+  });
+  const r = await loadRation('2027-01-20', db);
+  expect(r.mealsOut).toBe(2);
+  expect(db.calls).toContainEqual({ op: 'select', table: 'meal_out', arg: { gte: { day: '2027-01-10' }, lte: { day: '2027-01-20' } } });
+});

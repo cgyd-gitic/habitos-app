@@ -16,6 +16,7 @@ import type { CuerpoDeps } from '../cuerpo/deps';
 import type { ComidaDeps } from '../comida/deps';
 import type { PantryMove } from '@domain/pantry.ts';
 import { rationReview, type RationSettings } from '@domain/rationReview.ts';
+import type { MealOut } from '@domain/mealOut.ts';
 import { DEFAULT_DIET, planMenu, type MenuPlan } from '@domain/menuPlan.ts';
 import { dayInfos } from '@domain/planWeek.ts';
 import type { ArmMode, Measurement } from '@domain/bodyMeasure.ts';
@@ -127,6 +128,7 @@ function demoHealth(day: string) {
   });
 }
 
+const demoOuts: MealOut[] = [];
 export const demoHoySource: HoySource = {
   async loadRaw(day) {
     const ws = weekStartOf(day);
@@ -143,8 +145,12 @@ export const demoHoySource: HoySource = {
       supplements: demoSupps, supplementLogs: suppLogs,
       menu: (await demoComidaDeps.load(ws)).plan,
       nextMenu: (await demoComidaDeps.load(shiftDay(ws, 7))).plan,
+      mealsOut: demoOuts.filter(o => o.day === day),
     };
   },
+  async saveMealOut(o) { const i = demoOuts.findIndex(x => x.day === o.day && o.slot !== null && x.slot === o.slot); if (i >= 0) demoOuts.splice(i, 1); demoOuts.push(o); },
+  async removeMealOut(day, slot) { const i = demoOuts.findIndex(x => x.day === day && x.slot === slot); if (i >= 0) demoOuts.splice(i, 1); },
+  async estimateMeal() { await new Promise(r => setTimeout(r, 600)); return { plato: 'Plato de ejemplo (demo)', kcal: 750, proteinG: 35, confianza: 'media' }; },
   async acceptMove() { /* en demo no se guarda */ },
   async addDrink(day, id) { const d = drinkById(id)!; water.push({ day, ml: d.ml, drink: d.id, caffeine_mg: d.caffeineMg }); },
   async markContacted(id) { contacts.push({ person_id: id, at: new Date().toISOString() }); },
@@ -264,7 +270,7 @@ export const demoComidaDeps: ComidaDeps = {
     if (!demoMenus.has(weekStart)) {
       demoMenus.set(weekStart, demoMenu(weekStart, buildWeek(weekStart, USER_TEMPLATE, [], {}), {}));
     }
-    return { weekStart, plan: demoMenus.get(weekStart)!, checked: [...(demoChecks.get(weekStart) ?? [])], moves: [...demoMoves], plans: [...demoMenus.values()] };
+    return { weekStart, plan: demoMenus.get(weekStart)!, checked: [...(demoChecks.get(weekStart) ?? [])], moves: [...demoMoves], plans: [...demoMenus.values()], outs: [] };
   },
   async savePlan(weekStart, plan) {
     demoMenus.set(weekStart, plan);

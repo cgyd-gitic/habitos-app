@@ -54,3 +54,8 @@ test('aparcada: muestra el ritmo pero no la propuesta', () => {
   expect(screen.getByText(/\+0,8 %\/sem/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Aplicar' })).toBeNull();
 });
+
+test('muestra cuántas comidas fuera hubo en el periodo, como contexto', () => {
+  render(<RationCard state={{ review: rv({}), settings: undefined, mealsOut: 3 }} today={TODAY} onSave={vi.fn()} />);
+  expect(screen.getByText('3 comidas fuera en este periodo')).toBeInTheDocument();
+});

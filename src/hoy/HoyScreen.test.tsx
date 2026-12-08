@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HoyScreen, type HoyData, type HoyDeps } from './HoyScreen';
 import type { Mismatch } from '@domain/today.ts';
@@ -158,8 +158,8 @@ test('con deps.ask se ve la tarjeta de Claude', () => {
 });
 
 const MEALS: NonNullable<HoyData['meals']> = [
-  { slot: 'comida', nombre: 'Pasta con boloñesa de pavo', origen: 'nevera', recipeId: 'bolonesa_pavo', factor: 1 },
-  { slot: 'cena', nombre: 'Salmón en papillote con judías verdes', origen: 'fresco', recipeId: 'salmon_papillote', factor: 1 },
+  { slot: 'comida', nombre: 'Pasta con boloñesa de pavo', origen: 'nevera', recipeId: 'bolonesa_pavo', factor: 1, proteinG: 50 },
+  { slot: 'cena', nombre: 'Salmón en papillote con judías verdes', origen: 'fresco', recipeId: 'salmon_papillote', factor: 1, proteinG: 40 },
 ];
 
 test('con menú, «Comidas de hoy» lista las comidas con su origen y abre la receta', async () => {
@@ -187,4 +187,80 @@ test('la fecha de arriba solo lleva mayúscula al principio', () => {
   const eyebrow = document.querySelector('.eyebrow')!;
   expect(eyebrow.textContent).toMatch(/^[A-ZÁÉÍÓÚ][a-záéíóú]+ \d+ [a-z]{3}/);
   expect(getComputedStyle(eyebrow).textTransform).not.toBe('capitalize');
+});
+
+const outDeps = () => ({ saveMealOut: vi.fn(async () => {}), removeMealOut: vi.fn(async () => {}), estimateMeal: vi.fn(async () => ({ plato: 'Lentejas con chorizo', kcal: 720, proteinG: 34, confianza: 'media' as const })) });
+
+test('«Comí fuera» rápido: tipo y tamaño, guarda y avisa del tupper que queda', async () => {
+  const d = outDeps();
+  renderHoy({ meals: MEALS, proteinTargetG: 160, ...d });
+  await userEvent.click(screen.getByRole('button', { name: 'Comí fuera: Comida' }));
+  const sheet = screen.getByRole('dialog', { name: 'Comí fuera · Comida' });
+  await userEvent.click(within(sheet).getByRole('radio', { name: 'Menú del día' }));
+  await userEvent.click(within(sheet).getByRole('radio', { name: 'Abundante' }));
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Guardar' }));
+  expect(d.saveMealOut).toHaveBeenCalledWith({ day: '2026-12-08', slot: 'comida', label: 'Menú del día (abundante)', kcal: 1280, proteinG: 61, source: 'rapida' });
+  const card = screen.getByRole('region', { name: 'Comidas de hoy' });
+  expect(card).toHaveTextContent('Fuera · Menú del día (abundante) · ~1.280 kcal · 61 g');
+  expect(screen.getByText('El tupper de hoy queda: cómelo mañana o congélalo.')).toBeInTheDocument();
+});
+
+test('«Comí fuera» por texto: Claude estima, se puede corregir y se guarda', async () => {
+  const d = outDeps();
+  renderHoy({ meals: MEALS, proteinTargetG: 160, ...d });
+  await userEvent.click(screen.getByRole('button', { name: 'Comí fuera: Cena' }));
+  const sheet = screen.getByRole('dialog', { name: 'Comí fuera · Cena' });
+  await userEvent.click(within(sheet).getByRole('tab', { name: 'Describir' }));
+  await userEvent.type(within(sheet).getByRole('textbox', { name: 'Qué comiste' }), 'lentejas con chorizo y pan');
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Estimar' }));
+  expect(d.estimateMeal).toHaveBeenCalledWith({ text: 'lentejas con chorizo y pan' });
+  const kcal = await within(sheet).findByRole('spinbutton', { name: 'kcal' });
+  expect(kcal).toHaveValue(720);
+  await userEvent.clear(kcal);
+  await userEvent.type(kcal, '800');
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Guardar' }));
+  expect(d.saveMealOut).toHaveBeenCalledWith({ day: '2026-12-08', slot: 'cena', label: 'Lentejas con chorizo', kcal: 800, proteinG: 34, source: 'texto' });
+});
+
+test('«Comí fuera» por foto: la foto va a estimar y no se guarda', async () => {
+  const d = outDeps();
+  renderHoy({ meals: MEALS, ...d });
+  await userEvent.click(screen.getByRole('button', { name: 'Comí fuera: Comida' }));
+  const sheet = screen.getByRole('dialog', { name: 'Comí fuera · Comida' });
+  await userEvent.click(within(sheet).getByRole('tab', { name: 'Foto' }));
+  const file = new File(['x'], 'plato.jpg', { type: 'image/jpeg' });
+  await userEvent.upload(within(sheet).getByLabelText('Hacer o elegir foto del plato'), file);
+  expect(d.estimateMeal).toHaveBeenCalledWith({ image: file });
+  expect(await within(sheet).findByText((_, el) => el?.tagName === 'P' && /Lentejas con chorizo · confianza media/.test(el.textContent ?? ''))).toBeInTheDocument();
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Guardar' }));
+  expect(d.saveMealOut).toHaveBeenCalledWith(expect.objectContaining({ source: 'foto', kcal: 720 }));
+});
+
+test('con lo comido fuera, si falta proteína lo dice con una propuesta', () => {
+  renderHoy({ meals: MEALS, proteinTargetG: 160, mealsOut: [{ day: '2026-12-08', slot: 'comida', label: 'Ensalada', kcal: 450, proteinG: 20, source: 'rapida' }], ...outDeps() });
+  expect(screen.getByText(/^Te faltan ~100 g de proteína hoy/)).toBeInTheDocument();
+});
+
+test('deshacer una comida fuera', async () => {
+  const d = outDeps();
+  renderHoy({ meals: MEALS, mealsOut: [{ day: '2026-12-08', slot: 'comida', label: 'Ensalada', kcal: 450, proteinG: 20, source: 'rapida' }], ...d });
+  await userEvent.click(screen.getByRole('button', { name: 'Deshacer comida fuera: Comida' }));
+  expect(d.removeMealOut).toHaveBeenCalledWith('2026-12-08', 'comida');
+  expect(screen.getByRole('button', { name: 'Comí fuera: Comida' })).toBeInTheDocument();
+});
+
+test('añadir una comida fuera que no estaba en el menú', async () => {
+  const d = outDeps();
+  renderHoy({ meals: MEALS, ...d });
+  await userEvent.click(screen.getByRole('button', { name: 'Añadir comida fuera' }));
+  const sheet = screen.getByRole('dialog', { name: 'Comida fuera' });
+  await userEvent.click(within(sheet).getByRole('radio', { name: 'Bocadillo' }));
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Guardar' }));
+  expect(d.saveMealOut).toHaveBeenCalledWith(expect.objectContaining({ slot: null, label: 'Bocadillo' }));
+});
+
+test('«Fuera» solo en comida y cena; los tentempiés van por «Añadir comida fuera»', () => {
+  renderHoy({ meals: [...MEALS, { slot: 'merienda', nombre: 'Yogur', origen: 'sin_cocinar', recipeId: 'yogur_frutos_rojos', factor: 1 }], ...outDeps() });
+  expect(screen.queryByRole('button', { name: 'Comí fuera: Merienda' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Comí fuera: Cena' })).toBeInTheDocument();
 });

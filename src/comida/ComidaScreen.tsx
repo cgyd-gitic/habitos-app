@@ -3,7 +3,7 @@ import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { swapRecipe, type Meal, type MenuPlan } from '@domain/menuPlan.ts';
 import { shiftDay } from '@domain/week.ts';
-import { shoppingNeeds, stockAt, type PantryMove } from '@domain/pantry.ts';
+import { shoppingNeeds, stockAt, type OutMark, type PantryMove } from '@domain/pantry.ts';
 import type { ComidaDeps } from './deps';
 import { weekStartOf } from '../data/hoyRepo';
 import { madridToday } from '../cuerpo/format';
@@ -23,6 +23,7 @@ export function ComidaScreen({ deps, today = madridToday() }: { deps: ComidaDeps
   const [checked, setChecked] = useState<string[]>([]);
   const [moves, setMoves] = useState<PantryMove[]>([]);
   const [history, setHistory] = useState<MenuPlan[]>([]);
+  const [outs, setOuts] = useState<OutMark[]>([]);
   const [tab, setTab] = useState<Tab>('menu');
   const [open, setOpen] = useState<Meal | null>(null);
   const [err, setErr] = useState('');
@@ -31,7 +32,7 @@ export function ComidaScreen({ deps, today = madridToday() }: { deps: ComidaDeps
   useEffect(() => {
     let alive = true;
     setPlan(undefined); setErr('');
-    deps.load(ws).then(d => { if (alive) { setPlan(d.plan); setChecked(d.checked); setMoves(d.moves ?? []); setHistory(d.plans ?? []); } }, e => { if (alive) { setPlan(null); setErr(`No se pudo cargar: ${(e as Error).message}`); } });
+    deps.load(ws).then(d => { if (alive) { setPlan(d.plan); setChecked(d.checked); setMoves(d.moves ?? []); setHistory(d.plans ?? []); setOuts(d.outs ?? []); } }, e => { if (alive) { setPlan(null); setErr(`No se pudo cargar: ${(e as Error).message}`); } });
     return () => { alive = false; };
   }, [deps, ws]);
 
@@ -45,7 +46,7 @@ export function ComidaScreen({ deps, today = madridToday() }: { deps: ComidaDeps
     finally { setBusy(false); }
   };
   const plans = plan ? [...history.filter(p => p.weekStart !== ws), plan] : history;
-  const needs = plan ? shoppingNeeds(plan, plans, moves, today) : [];
+  const needs = plan ? shoppingNeeds(plan, plans, moves, today, outs) : [];
   const toggle = async (id: string, on: boolean) => {
     const item = needs.find(i => i.ingredientId === id);
     const purchase = on && item && item.buyQty > 0 ? { qty: item.buyQty, day: today } : undefined;
@@ -85,7 +86,7 @@ export function ComidaScreen({ deps, today = madridToday() }: { deps: ComidaDeps
         {tab === 'menu' && <MenuView plan={plan} busy={busy} onOpen={setOpen} onSwapCena={day => swap({ kind: 'cena', day })} />}
         {tab === 'recetas' && <RecipesView plan={plan} busy={busy} onOpen={setOpen} onSwapBase={id => swap({ kind: 'base', recipeId: id })} onSwapCena={day => swap({ kind: 'cena', day })} />}
         {tab === 'compra' && <ShoppingView items={needs} checked={checked} onToggle={toggle} />}
-        {tab === 'despensa' && <PantryView plan={plan} stock={stockAt(moves, plans, today)} moves={moves} onSet={setStock} />}
+        {tab === 'despensa' && <PantryView plan={plan} stock={stockAt(moves, plans, today, { outs })} moves={moves} onSet={setStock} />}
         {open && <RecipeSheet meal={open} prefs={plan.inputs.prefs} onClose={() => setOpen(null)} />}
       </>}
     </main>

@@ -9,9 +9,12 @@ export async function loadRation(today: string, db: DbPort = supabaseDb): Promis
   const firstBuy = buys.map(b => String(b.day)).sort()[0] ?? null;
   const from = rationFrom(settings, firstBuy);
   const since = from && from > shiftDay(today, -28) ? from : shiftDay(today, -28);
-  const health = from ? await db.select('health_daily', { gte: { day: since }, lte: { day: today } }) : [];
+  const [health, outs] = from ? await Promise.all([
+    db.select('health_daily', { gte: { day: since }, lte: { day: today } }),
+    db.select('meal_out', { gte: { day: from }, lte: { day: today } }).catch(() => []),
+  ]) : [[], []];
   const weights = health.map(h => ({ day: String(h.day), weight_kg: h.weight_kg == null ? null : Number(h.weight_kg) }));
-  return { review: rationReview(weights, from, today), settings };
+  return { review: rationReview(weights, from, today), settings, mealsOut: outs.length };
 }
 
 export async function saveRation(r: RationSettings, db: DbPort = supabaseDb): Promise<void> {

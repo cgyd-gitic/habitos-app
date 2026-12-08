@@ -7,7 +7,8 @@ const MIN_DAYS = 14, MIN_WEIGHINS = 6, WINDOW_DAYS = 28;
 /** Guardado en settings.rules.ration. since: desde cuándo se cuenta (reinicio o último ajuste). */
 export interface RationSettings { adjustKcal: number; since?: string; snoozeUntil?: string }
 export type RationStatus = 'sin_empezar' | 'pocos_datos' | 'vas_bien' | 'lento' | 'rapido';
-export interface RationState { review: RationReview; settings: RationSettings | undefined }
+/** mealsOut: comidas fuera en el periodo (contexto; no cambia el cálculo). */
+export interface RationState { review: RationReview; settings: RationSettings | undefined; mealsOut?: number }
 export interface RationReview { status: RationStatus; from: string | null; days: number; weighIns: number; daysLeft: number; ratePct: number | null; deltaKcal: number }
 
 /** Desde cuándo contar: el último reinicio o ajuste; si no, la primera compra marcada. */

@@ -115,9 +115,16 @@ describe('comidas del menú', () => {
   test('lista las comidas de hoy con su nombre y origen', () => {
     const d = composeHoyData({ ...base, menu: menu('2026-12-07', []) });
     expect(d.meals).toEqual([
-      { slot: 'comida', nombre: 'Pasta con boloñesa de pavo', origen: 'nevera', recipeId: 'bolonesa_pavo', variationId: undefined, factor: 1, hidratoFactor: undefined, aceiteG: undefined },
-      { slot: 'cena', nombre: 'Salmón en papillote con judías verdes', origen: 'fresco', recipeId: 'salmon_papillote', variationId: undefined, factor: 1, hidratoFactor: undefined, aceiteG: undefined },
+      { slot: 'comida', nombre: 'Pasta con boloñesa de pavo', origen: 'nevera', recipeId: 'bolonesa_pavo', variationId: undefined, factor: 1, hidratoFactor: undefined, aceiteG: undefined, proteinG: 40 },
+      { slot: 'cena', nombre: 'Salmón en papillote con judías verdes', origen: 'fresco', recipeId: 'salmon_papillote', variationId: undefined, factor: 1, hidratoFactor: undefined, aceiteG: undefined, proteinG: 35 },
     ]);
+  });
+  test('las comidas fuera de hoy y el objetivo de proteína llegan a Hoy', () => {
+    const m = { ...menu('2026-12-07', []), inputs: { targets: { proteinG: 150, kcal: null } } } as unknown as import('@domain/menuPlan.ts').MenuPlan;
+    const out = { day: base.day, slot: 'comida' as const, label: 'Menú del día', kcal: 950, proteinG: 45, source: 'rapida' as const };
+    const d = composeHoyData({ ...base, menu: m, mealsOut: [out, { ...out, day: '2026-12-01' }] });
+    expect(d.mealsOut).toEqual([out]);
+    expect(d.proteinTargetG).toBe(150);
   });
   test('las raciones ajustadas (hidratos y aceite) llegan a la receta de Hoy', () => {
     const m = menu('2026-12-07', []);

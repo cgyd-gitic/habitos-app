@@ -91,3 +91,17 @@ test('las comidas fuera no gastan despensa', () => {
   const fuera: MenuPlan = { ...P1, days: P1.days.map(d => d.day === day ? { ...d, meals: d.meals.map(m => ({ ...m, origen: 'fuera' as const })) } : d) };
   expect(dayUse(fuera, day).size).toBe(0);
 });
+
+test('lo que se marcó «Comí fuera» no gasta despensa', () => {
+  const day = shiftDay(W1, 1);
+  const comida = P1.days.find(d => d.day === day)!.meals.find(m => m.slot === 'comida')!;
+  const all = dayUse(P1, day);
+  const without = dayUse(P1, day, [{ day, slot: 'comida' }]);
+  const anyId = [...all.keys()].find(id => (all.get(id) ?? 0) > (without.get(id) ?? 0));
+  expect(comida.recipeId).toBeTruthy();
+  expect(anyId).toBeTruthy();
+  expect(dayUse(P1, day, [{ day: shiftDay(day, 1), slot: 'comida' }])).toEqual(all);
+  const moves = [mv({ ingredientId: anyId!, day, kind: 'ajuste', qty: 10000 })];
+  expect(stockAt(moves, [P1], shiftDay(day, 1), { outs: [{ day, slot: 'comida' }] }).get(anyId!))
+    .toBeGreaterThan(stockAt(moves, [P1], shiftDay(day, 1)).get(anyId!)!);
+});

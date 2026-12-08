@@ -16,6 +16,9 @@ import { loadCuerpo, saveMeasure, saveArmMode } from './cuerpoRepo';
 import type { ComidaDeps } from '../comida/deps';
 import { loadComida, savePlan, setStock, toggleCheck } from './comidaRepo';
 import { loadRation, saveRation } from './rationRepo';
+import { removeMealOut, saveMealOut } from './mealOutRepo';
+import { resizeToJpegBase64 } from '../hoy/resizeImage';
+import type { MealEstimate } from '@domain/mealOut.ts';
 import type { RationSettings } from '@domain/rationReview.ts';
 import type { HoySource } from '../hoy/HoyContainer';
 import type { AjustesDeps, Person, Settings } from '../ajustes/AjustesScreen';
@@ -154,6 +157,18 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string, opts?
           throw new Error(body?.error ?? error.message);
         }
         return String(data?.answer ?? '');
+      },
+      saveMealOut: o => saveMealOut(o, db),
+      removeMealOut: (day, slot) => removeMealOut(day, slot, db),
+      async estimateMeal(i) {
+        // La foto se reduce aquí, en el móvil; la función la manda a Claude y la descarta.
+        const body = 'image' in i ? { image: await resizeToJpegBase64(i.image), mediaType: 'image/jpeg' } : { text: i.text };
+        const { data, error } = await getSupabase().functions.invoke('estimate-meal', { body });
+        if (error) {
+          const b = await (error as { context?: Response }).context?.json?.().catch(() => null);
+          throw new Error(b?.error ?? error.message);
+        }
+        return data.estimate as MealEstimate;
       },
     },
     comida: {

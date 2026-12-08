@@ -8,6 +8,10 @@ La pantalla **Hoy** tiene al final la tarjeta **Pregunta a Claude**. Envía tu p
 - La función llama a la API de Anthropic con el modelo `claude-opus-5-5`. Tiene activada la *reserva automática*: si ese modelo declina la pregunta, la API la reintenta sola con otro modelo.
 - La clave **nunca** llega al navegador ni al repositorio: es un secreto de Supabase.
 
+## «Comí fuera»
+
+La función `estimate-meal` usa la misma clave y la misma protección (solo tu sesión). Recibe una foto del plato reducida en el móvil (unos 800 px) o una descripción, y devuelve plato, kcal, proteína y confianza. La foto no se guarda ni se registra. Cada estimación cuesta unos céntimos.
+
 ## Puesta en marcha (lo haces tú, una vez)
 
 1. **Crea una cuenta en la consola de Anthropic** (<https://console.anthropic.com>). Es independiente de tu suscripción de Claude.ai: la API se paga aparte, por uso. Añade un método de pago o crédito en *Billing*.

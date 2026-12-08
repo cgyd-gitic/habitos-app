@@ -3,6 +3,9 @@ import { format } from 'date-fns';
 import { HoyScreen } from './HoyScreen';
 import { composeHoyData, type HoyRaw } from '../data/hoyRepo';
 import type { Mismatch } from '@domain/today.ts';
+import type { MealEstimate, MealOut } from '@domain/mealOut.ts';
+import type { Slot } from '@domain/menuPlan.ts';
+import type { EstimateInput } from './OutSheet';
 
 export interface HoySource {
   loadRaw(day: string): Promise<HoyRaw>;
@@ -12,6 +15,9 @@ export interface HoySource {
   markContacted(personId: string): Promise<void>;
   snooze?(): Promise<void>;
   ask?(question: string): Promise<string>;
+  saveMealOut?(o: MealOut): Promise<void>;
+  removeMealOut?(day: string, slot: Slot | null): Promise<void>;
+  estimateMeal?(i: EstimateInput): Promise<MealEstimate>;
 }
 
 export function HoyContainer({ source, day = format(new Date(), 'yyyy-MM-dd') }: { source: HoySource; day?: string }) {
@@ -35,6 +41,9 @@ export function HoyContainer({ source, day = format(new Date(), 'yyyy-MM-dd') }:
       markContacted: id => source.markContacted(id),
       snooze: source.snooze ? () => source.snooze!() : undefined,
       ask: source.ask ? q => source.ask!(q) : undefined,
+      saveMealOut: source.saveMealOut ? o => source.saveMealOut!(o) : undefined,
+      removeMealOut: source.removeMealOut ? (d, s) => source.removeMealOut!(d, s) : undefined,
+      estimateMeal: source.estimateMeal ? i => source.estimateMeal!(i) : undefined,
     }} />
   );
 }

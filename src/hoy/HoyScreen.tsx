@@ -15,6 +15,8 @@ import { AskClaudeCard } from './AskClaudeCard';
 import type { DietPrefs, Origen, Slot } from '@domain/menuPlan.ts';
 import { DEFAULT_DIET } from '@domain/menuPlan.ts';
 import { RecipeSheet } from '../comida/RecipeSheet';
+import { OutSheet, type EstimateInput } from './OutSheet';
+import { proteinNudge, type MealEstimate, type MealOut } from '@domain/mealOut.ts';
 import { thousands } from '../comida/format';
 import { SLOT_LABEL } from '../comida/format';
 import { Activity as ActivityIcon, UtensilsCrossed, BatteryLow, BatteryFull, BatteryMedium, BellOff, Droplets, HeartPulse, Moon, Pill, Scale, Users, Watch, type LucideIcon } from 'lucide-react';
@@ -40,8 +42,11 @@ export interface HoyData {
   dietPrefs?: DietPrefs;
   /** Mañana se come un tupper del congelador. */
   thawTonight?: boolean;
+  /** «Comí fuera» de hoy y objetivo de proteína del menú. */
+  mealsOut?: MealOut[];
+  proteinTargetG?: number;
 }
-export interface HoyMeal { slot: Slot; nombre: string; origen: Origen; recipeId?: string; variationId?: string; factor: number; hidratoFactor?: number; aceiteG?: number }
+export interface HoyMeal { slot: Slot; nombre: string; origen: Origen; recipeId?: string; variationId?: string; factor: number; hidratoFactor?: number; aceiteG?: number; proteinG?: number }
 export interface HoyCharts {
   steps: Point[]; sleep: Point[]; rhr: Point[]; hrv: Point[];
   weeklyWeight: { weekStart: string; kg: number | null }[];
@@ -56,6 +61,10 @@ export interface HoyDeps {
   snooze?(): Promise<void>;
   /** Pregunta a Claude (función ask-claude). */
   ask?(question: string): Promise<string>;
+  /** «Comí fuera». */
+  saveMealOut?(o: MealOut): Promise<void>;
+  removeMealOut?(day: string, slot: Slot | null): Promise<void>;
+  estimateMeal?(i: EstimateInput): Promise<MealEstimate>;
 }
 
 const DAY_TYPE: Record<DayType, string> = {
@@ -113,6 +122,22 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
   const [showDrinks, setShowDrinks] = useState(false);
   const [drinkHint, setDrinkHint] = useState('');
   const [meal, setMeal] = useState<HoyMeal | null>(null);
+  const [outs, setOuts] = useState<MealOut[]>(data.mealsOut ?? []);
+  const [outSlot, setOutSlot] = useState<Slot | null | undefined>(undefined);
+  const [tupperLeft, setTupperLeft] = useState(false);
+  const canOut = !!deps.saveMealOut;
+  const saveOut = async (o: MealOut) => {
+    await deps.saveMealOut!(o);
+    setOuts(xs => [...xs.filter(x => o.slot === null || x.slot !== o.slot), o]);
+    const m = data.meals?.find(x => x.slot === o.slot);
+    if (m && (m.origen === 'nevera' || m.origen === 'congelador')) setTupperLeft(true);
+  };
+  const undoOut = async (slot: Slot | null) => {
+    setOuts(xs => xs.filter(x => x.slot !== slot));
+    await deps.removeMealOut?.(data.day, slot);
+  };
+  const nudge = data.meals && data.proteinTargetG ? proteinNudge(data.meals.map(m => ({ ...m, proteinG: m.proteinG ?? 0 })), outs, data.proteinTargetG) : null;
+  const outLine = (o: MealOut) => `Fuera · ${o.label} · ~${thousands(o.kcal)} kcal · ${o.proteinG} g`;
   const [dismissed, setDismissed] = useState<number[]>([]);
   const [contacted, setContacted] = useState<string[]>([]);
   const [taken, setTaken] = useState<string[]>(() => data.supplements.filter(x => x.taken).map(x => x.id));
@@ -249,15 +274,29 @@ export function HoyScreen({ data, deps }: { data: HoyData; deps: HoyDeps }) {
         <section className="card" aria-labelledby="hoy-meals">
           <div className="t" id="hoy-meals"><UtensilsCrossed size={15} strokeWidth={2} aria-hidden="true" />Comidas de hoy</div>
           {data.thawTonight && <p className="thaw">Esta noche: pasa el tupper de mañana al frigorífico</p>}
-          {data.meals.map((m, i) => (
-            <div className="line meal" key={`${m.slot}-${i}`}>
-              <span className="muted meal-slot">{SLOT_LABEL[m.slot]}</span>
-              {m.recipeId ? <button type="button" className="meal-name" onClick={() => setMeal(m)}>{m.nombre}</button> : <span className="meal-name">Fuera</span>}
-              {(m.slot === 'comida' || m.slot === 'cena') && m.origen !== 'fuera' && <span className="chip">{m.origen}</span>}
-            </div>
+          {data.meals.map((m, i) => {
+            const o = outs.find(x => x.slot === m.slot);
+            return (
+              <div className="line meal" key={`${m.slot}-${i}`}>
+                <span className="muted meal-slot">{SLOT_LABEL[m.slot]}</span>
+                {o ? <span className="meal-name">{outLine(o)}</span>
+                  : m.recipeId ? <button type="button" className="meal-name" onClick={() => setMeal(m)}>{m.nombre}</button> : <span className="meal-name">Fuera</span>}
+                {!o && (m.slot === 'comida' || m.slot === 'cena') && m.origen !== 'fuera' && <span className="chip">{m.origen}</span>}
+                {canOut && (m.slot === 'comida' || m.slot === 'cena' || o) && (o
+                  ? <button type="button" className="link meal-out" aria-label={`Deshacer comida fuera: ${SLOT_LABEL[m.slot]}`} onClick={() => void undoOut(m.slot)}>Deshacer</button>
+                  : <button type="button" className="link meal-out" aria-label={`Comí fuera: ${SLOT_LABEL[m.slot]}`} onClick={() => setOutSlot(m.slot)}>Fuera</button>)}
+              </div>
+            );
+          })}
+          {outs.filter(o => o.slot === null).map((o, i) => (
+            <div className="line meal" key={`extra-${i}`}><span className="muted meal-slot">Extra</span><span className="meal-name">{outLine(o)}</span></div>
           ))}
+          {tupperLeft && <p className="thaw">El tupper de hoy queda: cómelo mañana o congélalo.</p>}
+          {nudge && <p className="nudge">{nudge}</p>}
+          {canOut && <button type="button" className="link" onClick={() => setOutSlot(null)}>Añadir comida fuera</button>}
         </section>
       )}
+      {outSlot !== undefined && <OutSheet day={data.day} slot={outSlot} onSave={saveOut} onClose={() => setOutSlot(undefined)} estimate={deps.estimateMeal} />}
       {meal && <RecipeSheet meal={meal} prefs={data.dietPrefs ?? DEFAULT_DIET} onClose={() => setMeal(null)} />}
 
       {data.supplements.length > 0 && (

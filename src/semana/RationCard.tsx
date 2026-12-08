@@ -40,6 +40,7 @@ export function RationCard({ state, today, onSave }: { state: RationState; today
       <div className="t">Revisión de raciones</div>
       {body}
       {adjust !== 0 && <p className="muted">Ajuste actual: {kcal(adjust)}</p>}
+      {!!state.mealsOut && r.status !== 'sin_empezar' && <p className="muted">{state.mealsOut === 1 ? '1 comida fuera' : `${state.mealsOut} comidas fuera`} en este periodo</p>}
       {done && <p className="muted" role="status">{done}</p>}
       {!done && r.status !== 'lento' && r.status !== 'rapido' && <button type="button" className="link" onClick={startToday}>Empezar a contar hoy</button>}
     </div>

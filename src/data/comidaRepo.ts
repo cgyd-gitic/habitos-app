@@ -1,11 +1,11 @@
 import { get, set } from 'idb-keyval';
 import type { MenuPlan } from '@domain/menuPlan.ts';
-import type { PantryKind, PantryMove } from '@domain/pantry.ts';
+import type { OutMark, PantryKind, PantryMove } from '@domain/pantry.ts';
 import { weekStartOf } from './hoyRepo';
 import { supabaseDb, type DbPort, type Row } from './db';
 
 /** moves: despensa; plans: menús guardados desde la semana del primer movimiento (para descontar consumo). */
-export interface ComidaData { weekStart: string; plan: MenuPlan | null; checked: string[]; moves: PantryMove[]; plans: MenuPlan[] }
+export interface ComidaData { weekStart: string; plan: MenuPlan | null; checked: string[]; moves: PantryMove[]; plans: MenuPlan[]; outs: OutMark[] }
 
 const toMove = (r: Row): PantryMove => ({
   ingredientId: String(r.ingredient_id), day: String(r.day), kind: r.kind as PantryKind, qty: Number(r.qty),
@@ -24,8 +24,12 @@ export async function loadComida(weekStart: string, db: DbPort = supabaseDb): Pr
     ]);
     const moves = moveRows.map(toMove);
     const first = moves.map(m => m.day).sort()[0];
-    const history = first ? (await db.select('meal_plan', { gte: { week_start: weekStartOf(first) } })).map(r => r.plan as MenuPlan) : [];
-    const data: ComidaData = { weekStart, plan: (plans[0]?.plan as MenuPlan | undefined) ?? null, checked: checks.map(c => String(c.ingredient_id)), moves, plans: history };
+    const [history, outRows] = first ? await Promise.all([
+      db.select('meal_plan', { gte: { week_start: weekStartOf(first) } }).then(rs => rs.map(r => r.plan as MenuPlan)),
+      db.select('meal_out', { gte: { day: first } }).catch(() => []),
+    ]) : [[], []];
+    const outs: OutMark[] = outRows.filter(r => r.slot).map(r => ({ day: String(r.day), slot: String(r.slot) }));
+    const data: ComidaData = { weekStart, plan: (plans[0]?.plan as MenuPlan | undefined) ?? null, checked: checks.map(c => String(c.ingredient_id)), moves, plans: history, outs };
     await set(cacheKey(weekStart), data).catch(() => {});
     return data;
   } catch (e) {
@@ -46,7 +50,7 @@ export async function savePlan(weekStart: string, plan: MenuPlan, db: DbPort = s
   }
   const kept = checks.filter(c => inList.has(c));
   const cached = await get<ComidaData>(cacheKey(weekStart)).catch(() => undefined);
-  await set(cacheKey(weekStart), { moves: [], plans: [], ...cached, weekStart, plan, checked: kept }).catch(() => {});
+  await set(cacheKey(weekStart), { moves: [], plans: [], outs: [], ...cached, weekStart, plan, checked: kept }).catch(() => {});
   return kept;
 }
 
