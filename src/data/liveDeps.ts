@@ -13,6 +13,8 @@ import { format } from 'date-fns';
 import type { SemanaDeps, MeTime } from '../semana/SemanaScreen';
 import type { CuerpoDeps } from '../cuerpo/deps';
 import { loadCuerpo, saveMeasure, saveArmMode } from './cuerpoRepo';
+import type { ComidaDeps } from '../comida/deps';
+import { loadComida, savePlan, toggleCheck } from './comidaRepo';
 import type { HoySource } from '../hoy/HoyContainer';
 import type { AjustesDeps, Person, Settings } from '../ajustes/AjustesScreen';
 import { pushState, subscribe } from '../push/subscribe';
@@ -110,7 +112,7 @@ export const patternsRepo = (db: DbPort = supabaseDb) => ({
   },
 });
 
-export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Promise<{ count: number }> = generateWeek): { semana: SemanaDeps; hoy: HoySource; entreno: EntrenoDeps; ajustes: AjustesDeps; cuerpo: CuerpoDeps; send: (op: QueuedOp) => Promise<void> } {
+export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Promise<{ count: number; menu?: boolean }> = generateWeek): { semana: SemanaDeps; hoy: HoySource; entreno: EntrenoDeps; ajustes: AjustesDeps; cuerpo: CuerpoDeps; comida: ComidaDeps; send: (op: QueuedOp) => Promise<void> } {
   const send = (op: QueuedOp) => sendOp(op, db);
   return {
     send,
@@ -146,6 +148,11 @@ export function liveDeps(db: DbPort = supabaseDb, gen: (weekStart: string) => Pr
         }
         return String(data?.answer ?? '');
       },
+    },
+    comida: {
+      load: ws => loadComida(ws, db),
+      savePlan: (ws, plan) => savePlan(ws, plan, db),
+      toggleCheck: (ws, id, on) => toggleCheck(ws, id, on, db),
     },
     cuerpo: {
       load: today => loadCuerpo(today, db),

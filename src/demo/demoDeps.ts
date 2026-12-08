@@ -13,6 +13,9 @@ import type { HoySource } from '../hoy/HoyContainer';
 import { weekStartOf } from '../data/hoyRepo';
 import type { EntrenoDeps } from '../entreno/EntrenoScreen';
 import type { CuerpoDeps } from '../cuerpo/deps';
+import type { ComidaDeps } from '../comida/deps';
+import { DEFAULT_DIET, planMenu, type MenuPlan } from '@domain/menuPlan.ts';
+import { dayInfos } from '@domain/planWeek.ts';
 import type { ArmMode, Measurement } from '@domain/bodyMeasure.ts';
 import type { StrengthSessionView, WodExerciseRow, WodView } from '../data/entrenoRepo';
 import { weekdayOf } from '@domain/week.ts';
@@ -62,7 +65,9 @@ export const demoSemanaDeps: SemanaDeps = {
       count += planDay(d, acts, w.ctx[d], 78, { wake: '06:15', disconnect: '22:00', workStart: '08:30', workEnd: '18:00', disabled: [] },
         { personsDue: [], meTime: (store.meTime.get(weekStart) ?? []).filter(m => m.day === d), boxToday: false }).length;
     }
-    return { count };
+    demoMenus.set(weekStart, demoMenu(weekStart, acts, w.ctx));
+    demoChecks.set(weekStart, new Set());
+    return { count, menu: true };
   },
   async loadMeTime(weekStart) { return store.meTime.get(weekStart) ?? []; },
   async saveMeTime(weekStart, items) { store.meTime.set(weekStart, items); },
@@ -233,4 +238,33 @@ export const demoCuerpoDeps: CuerpoDeps = {
     if (i >= 0) demoMeasures[i] = m; else demoMeasures.push(m);
   },
   async saveArmMode(mode) { demoArmMode = mode; },
+};
+
+// ── Comida (demo): menú generado en memoria con la semana de la demo y objetivos inventados. ──
+const demoMenus = new Map<string, MenuPlan>();
+const demoChecks = new Map<string, Set<string>>();
+function demoMenu(weekStart: string, acts: Activity[], ctx: Record<string, ContextKind>): MenuPlan {
+  const days = Array.from({ length: 7 }, (_, i) => shiftDay(weekStart, i));
+  const prev = demoMenus.get(shiftDay(weekStart, -7));
+  return planMenu({ weekStart, days: dayInfos(days, acts, ctx), prefs: DEFAULT_DIET, targets: { proteinG: 140, kcal: 2800 }, history: prev ? [prev] : [], seed: weekStart });
+}
+export const demoComidaDeps: ComidaDeps = {
+  async load(weekStart) {
+    if (!demoMenus.has(weekStart)) {
+      demoMenus.set(weekStart, demoMenu(weekStart, buildWeek(weekStart, USER_TEMPLATE, [], {}), {}));
+    }
+    return { weekStart, plan: demoMenus.get(weekStart)!, checked: [...(demoChecks.get(weekStart) ?? [])] };
+  },
+  async savePlan(weekStart, plan) {
+    demoMenus.set(weekStart, plan);
+    const ids = new Set(plan.compra.map(c => c.ingredientId));
+    const kept = [...(demoChecks.get(weekStart) ?? [])].filter(id => ids.has(id));
+    demoChecks.set(weekStart, new Set(kept));
+    return kept;
+  },
+  async toggleCheck(weekStart, id, on) {
+    const s = demoChecks.get(weekStart) ?? new Set<string>();
+    if (on) s.add(id); else s.delete(id);
+    demoChecks.set(weekStart, s);
+  },
 };
